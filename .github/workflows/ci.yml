@@ -1,0 +1,81 @@
+# Green-build gate. Which job covers what is documented in docs/ci.md — keep the two in sync.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  LC_ALL: C.UTF-8
+  # Gradle on a fresh runner: no daemon to reuse, so don't pay for starting one.
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  test:
+    name: Unit tests (desktop target)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17 # projectJavaVersion in gradle/libs.versions.toml
+          cache: gradle
+      - run: ./gradlew :core:domain:desktopTest :core:data:desktopTest :composeApp:desktopTest
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: "**/build/test-results/**/*.xml"
+          if-no-files-found: ignore
+
+  android:
+    name: Android debug + release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      # The release variant is the one that exercises the deny-all-cleartext network security
+      # config.
+      - run: ./gradlew :androidApp:assembleDebug :androidApp:assembleRelease
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-results
+          path: "**/build/test-results/**/*.xml"
+          if-no-files-found: ignore
+
+  ios-klib:
+    name: iOS klib compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      # Compiles the iOS klibs only. Framework *linking* (linkDebugFrameworkIos*) and anything
+      # Xcode needs a macOS host, which costs 10x the runner minutes. It is deliberately left
+      # out until there is an iosApp/ to run (work-plan Phase 5) and a macOS runner is justified.
+      - run: ./gradlew :composeApp:compileKotlinIosArm64 :composeApp:compileKotlinIosSimulatorArm64
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-results
+          path: "**/build/test-results/**/*.xml"
+          if-no-files-found: ignore

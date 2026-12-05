@@ -60,7 +60,7 @@ as possible in one session, but never at the cost of quality. Rules:
 
 ## Phases
 
-- [ ] **Phase 1 — CI: a green-build gate**
+- [x] **Phase 1 — CI: a green-build gate**
 
   *Goal:* every later phase's verification runs itself on every push, so "it passed" stops
   being a claim a session has to be trusted on.
@@ -260,6 +260,10 @@ as possible in one session, but never at the cost of quality. Rules:
 ## Session log
 
 (Overnight sessions append blockers/carry-over notes here.)
+
+- 2026-12-05 (ba/m1-ci-release): Phase 1 ticked on local verify only — all three verify
+  commands passed, but the workflow has not run on a PR yet (no push from overnight sessions).
+  **Owed:** CI green on this branch's PR.
 
 ## How to schedule
 

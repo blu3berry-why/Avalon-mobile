@@ -75,8 +75,12 @@ paths:
       responses:
         '200':
           description: Token valid.
-        '403':
-          description: Missing, malformed, or expired token.
+        '401':
+          description: >
+            Missing, malformed, or expired token. Traefik passes this status through to
+            the client, which is what `EitherToResult` maps to `UNAUTHORIZED` and turns
+            into `AuthEvent.SessionExpired` (was 403 before backend change
+            `deploy-auth-gateway-k3s`).
 components:
   securitySchemes:
     bearerAuth:

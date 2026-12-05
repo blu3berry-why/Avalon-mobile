@@ -166,7 +166,7 @@ as possible in one session, but never at the cost of quality. Rules:
   xvfb-run -a ./gradlew :composeApp:run -Dskiko.renderApi=SOFTWARE_COMPAT   # smoke, then close
   ```
 
-- [ ] **Phase 4 — Release configuration**
+- [x] **Phase 4 — Release configuration**
 
   *Goal:* make a build that a person can install and actually use.
 
@@ -264,6 +264,13 @@ as possible in one session, but never at the cost of quality. Rules:
 - 2026-12-05 (ba/m1-ci-release): Phase 1 ticked on local verify only — all three verify
   commands passed, but the workflow has not run on a PR yet (no push from overnight sessions).
   **Owed:** CI green on this branch's PR.
+- 2026-12-06 (ba/m1-ci-release): Phase 4 ticked on local verify only — the three verify commands
+  passed (JDK 17; packaging needs a JDK with `jpackage`, Android Studio's JBR has none).
+  Production URL `https://avalon.blu3berry.com/` was given by the owner. Staging URLs stay
+  placeholders (no staging deployment exists). Also fixed: `-Pflavor` never reached BuildKonfig,
+  and `packageDistributionForCurrentOS` was a no-op without `targetFormats`.
+  **Owed:** minified release logging in on a device against production; a real release keystore
+  (+ CI secrets) — until then release APKs are unsigned and not installable.
 
 ## How to schedule
 

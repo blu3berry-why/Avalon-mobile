@@ -87,7 +87,7 @@ as possible in one session, but never at the cost of quality. Rules:
   Plus: the workflow must be green on this branch's PR before the box is ticked — a workflow
   file that has never run is not a verified phase.
 
-- [ ] **Phase 2 — Data-layer test coverage**
+- [x] **Phase 2 — Data-layer test coverage**
 
   *Goal:* close the real hole in the test suite. The ViewModels are covered; the repositories
   underneath them are not.
@@ -275,6 +275,11 @@ as possible in one session, but never at the cost of quality. Rules:
   and `packageDistributionForCurrentOS` was a no-op without `targetFormats`.
   **Owed:** minified release logging in on a device against production; a real release keystore
   (+ CI secrets) — until then release APKs are unsigned and not installable.
+- 2026-12-06 (ba/data-layer-tests): Phase 2 ticked on local verify — verify command and the CI
+  `test` job command both green with tests forced to re-execute. `UserRepositoryImplTest` asserts
+  the omitted-field behaviour at the repository boundary (a `null` password; the blank -> null
+  step lives in `ProfileViewModel`). `:core:domain:desktopTest` is NO-SOURCE — the domain module
+  has no tests. **Owed:** CI green on this branch's PR.
 
 ## How to schedule
 

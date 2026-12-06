@@ -18,3 +18,8 @@ local.properties
 **/build/
 .kotlin
 /build-logic/**/build/
+
+# Release signing — never commit the keystore or its passwords (docs/release.md)
+keystore.properties
+*.jks
+*.keystore

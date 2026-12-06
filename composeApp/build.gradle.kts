@@ -1,3 +1,5 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
 plugins {
     alias(libs.plugins.convention.cmp.library)
 }
@@ -55,8 +57,12 @@ compose.desktop {
     application {
         mainClass = "hu.blu3berry.avalon.MainKt"
         nativeDistributions {
+            // Without targetFormats, packageDistributionForCurrentOS has nothing to build and
+            // reports success as a no-op. Msi on Windows, Deb on the Linux CI runner.
+            // Dmg is left out: jpackage rejects a 0.x MAJOR version on macOS.
+            targetFormats(TargetFormat.Msi, TargetFormat.Deb)
             packageName = libs.versions.desktopPackageName.get()
-            packageVersion = libs.versions.desktopPackageVersion.get()
+            packageVersion = libs.versions.projectVersionName.get()
         }
     }
 }

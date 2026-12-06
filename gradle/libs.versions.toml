@@ -55,18 +55,19 @@ androidx-security-crypto = "1.1.0-beta01"
 arrow = "2.2.2"
 
 projectApplicationId = "hu.blu3berry.avalon"
+# Semver. versionCode = MAJOR*10000 + MINOR*100 + PATCH (0.1.0 -> 100); bump both together
+# and add a CHANGELOG.md entry. Desktop packaging reads projectVersionName too.
 projectVersionName = "0.1.0"
 projectMinSdkVersion = "26"
 projectTargetSdkVersion = "36"
 projectCompileSdkVersion = "36"
-projectVersionCode = "1"
+projectVersionCode = "100"
 # Java/JVM bytecode level. Drives sourceCompatibility, targetCompatibility and every
 # jvmTarget across the convention plugins and the build-logic build itself.
 projectJavaVersion = "17"
 
 # Desktop Version
 desktopPackageName = "Avalon"
-desktopPackageVersion = "0.1.0"
 
 # KSP
 kraft = "0.12.0"

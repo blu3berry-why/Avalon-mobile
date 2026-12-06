@@ -24,8 +24,8 @@ Gate: `export LC_ALL=C.UTF-8; ./gradlew :core:domain:desktopTest :core:data:desk
 
 ## 5. Integration
 
-- [ ] 5.1 Run the gate with the test tasks actually executed (not UP-TO-DATE / FROM-CACHE); verify `BUILD SUCCESSFUL` and the new test cases in `build/test-results`
-- [ ] 5.2 Run `openspec validate assassin-and-play-again` and confirm it passes
+- [x] 5.1 Run the gate with the test tasks actually executed (not UP-TO-DATE / FROM-CACHE); verify `BUILD SUCCESSFUL` and the new test cases in `build/test-results`
+- [x] 5.2 Run `openspec validate assassin-and-play-again` and confirm it passes
 
 ## Workflow follow-up
 

@@ -5,8 +5,8 @@ Gate: `export LC_ALL=C.UTF-8; ./gradlew :core:domain:desktopTest :core:data:desk
 
 ## 1. API slice and data layer
 
-- [ ] 1.1 Replace `SingleVote` with `VoteRequest { uservote (required), username (optional) }` on `/game/{lobbyCode}/vote` and `/game/{lobbyCode}/adventureVote` in `core/data/openapi/avalon-api.json`, and switch `GameRepositoryImpl` to `VoteRequest` (still filling `username`); verify `:core:data:compileKotlinDesktop` succeeds against the regenerated client
-- [ ] 1.2 Add `GameRepositoryImplTest` cases: the team-vote and quest-vote request bodies carry `uservote` and the caller's `username` on the right paths, and a `/character` response with `ARNOLD` and an empty `sees` maps to `Role.ARNOLD` (good, sees no one); verify they pass in `:core:data:desktopTest`
+- [x] 1.1 Replace `SingleVote` with `VoteRequest { uservote (required), username (optional) }` on `/game/{lobbyCode}/vote` and `/game/{lobbyCode}/adventureVote` in `core/data/openapi/avalon-api.json`, and switch `GameRepositoryImpl` to `VoteRequest` (still filling `username`); verify `:core:data:compileKotlinDesktop` succeeds against the regenerated client
+- [x] 1.2 Add `GameRepositoryImplTest` cases: the team-vote and quest-vote request bodies carry `uservote` and the caller's `username` on the right paths, and a `/character` response with `ARNOLD` and an empty `sees` maps to `Role.ARNOLD` (good, sees no one); verify they pass in `:core:data:desktopTest`
 
 ## 2. Assassin phase (ViewModel)
 

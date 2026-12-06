@@ -4,7 +4,9 @@ import app.cash.turbine.test
 import hu.blu3berry.avalon.core.data.network.jsonEngine
 import hu.blu3berry.avalon.core.data.network.useGameApiEngine
 import hu.blu3berry.avalon.core.data.session.SessionManagerImpl
+import hu.blu3berry.avalon.core.domain.model.Character
 import hu.blu3berry.avalon.core.domain.model.GameInfo
+import hu.blu3berry.avalon.core.domain.model.Role
 import hu.blu3berry.avalon.core.domain.model.Winner
 import hu.blu3berry.avalon.core.domain.result.DataError
 import hu.blu3berry.avalon.core.domain.result.Result
@@ -16,10 +18,17 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.http.HttpHeaders
+import io.ktor.http.content.TextContent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -127,6 +136,59 @@ class GameRepositoryImplTest {
             awaitComplete()
         }
         assertEquals(1, calls)
+    }
+
+    /** Records each request's path and body, answering 200 with [response]. */
+    private class RecordingEngine(response: String = """{"message":"OK"}""") {
+        val requests = mutableListOf<Pair<String, String>>()
+        val engine = MockEngine { request ->
+            requests += request.url.encodedPath to (request.body as TextContent).text
+            respond(
+                content = response,
+                headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+            )
+        }
+    }
+
+    private fun bodyOf(json: String) = Json.parseToJsonElement(json).jsonObject
+
+    @Test
+    fun `team vote sends uservote and the caller's username to the vote endpoint`() = runTest {
+        val recorder = RecordingEngine()
+        useGameApiEngine(recorder.engine)
+
+        val result = GameRepositoryImpl(SessionManagerImpl()).voteOnTeam("ABCD", "arthur", approve = true)
+
+        assertIs<Result.Success<Unit, DataError.Network>>(result)
+        val (path, body) = recorder.requests.single()
+        assertEquals("/game/ABCD/vote", path)
+        assertEquals(true, bodyOf(body).getValue("uservote").jsonPrimitive.boolean)
+        assertEquals("arthur", bodyOf(body).getValue("username").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `quest vote sends uservote and the caller's username to the adventure endpoint`() = runTest {
+        val recorder = RecordingEngine()
+        useGameApiEngine(recorder.engine)
+
+        GameRepositoryImpl(SessionManagerImpl()).voteOnAdventure("ABCD", "arthur", succeed = false)
+
+        val (path, body) = recorder.requests.single()
+        assertEquals("/game/ABCD/adventureVote", path)
+        assertEquals(false, bodyOf(body).getValue("uservote").jsonPrimitive.boolean)
+        assertEquals("arthur", bodyOf(body).getValue("username").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `an Arnold character maps to a good role that sees no one`() = runTest {
+        useGameApiEngine(jsonEngine("""{"name":"ARNOLD","sees":[]}"""))
+
+        val result = GameRepositoryImpl(SessionManagerImpl()).getCharacter("ABCD")
+
+        val character = assertIs<Result.Success<Character, DataError.Network>>(result).data
+        assertEquals(Role.ARNOLD, character.role)
+        assertFalse(character.role.isEvil)
+        assertTrue(character.sees.isEmpty())
     }
 
     @Test

@@ -145,20 +145,118 @@ class GameViewModelTest {
         assertFalse(vm.state.value.adventureVoteCast)
     }
 
-    @Test
-    fun `merlin guess is sent once`() = runTest(dispatcher) {
+    // --- Assassin phase -------------------------------------------------------------------
+
+    private val goodThree = listOf(Score.GOOD, Score.GOOD, Score.GOOD)
+    private val table = listOf("arthur", "merlin", "morgana", "percival")
+
+    /** A VM for arthur, dealt [role] seeing [sees], sitting in the assassin phase. */
+    private suspend fun assassinPhaseVm(role: Role = Role.ASSASSIN, sees: List<String> = listOf("morgana")): GameViewModel {
+        gameRepository.characterResult = Result.Success(Character(role = role, sees = sees))
         val vm = vm()
         dispatcher.scheduler.advanceUntilIdle()
-        emit(gameInfo(scores = listOf(Score.GOOD, Score.GOOD, Score.GOOD)))
+        emit(gameInfo(scores = goodThree, players = table))
+        return vm
+    }
 
-        vm.onAction(GameAction.GuessMerlin("percival"))
+    @Test
+    fun `assassin phase is entered on three good scores, but a decided winner wins`() = runTest(dispatcher) {
+        val vm = vm()
+        dispatcher.scheduler.advanceUntilIdle()
+        emit(gameInfo(scores = goodThree))
+        assertEquals(GamePhase.ASSASSIN_GUESS, vm.state.value.phase)
+
+        // No assassin in play: the server declares good straight away.
+        emit(gameInfo(scores = goodThree, winner = Winner.GOOD))
+        assertEquals(GamePhase.OUTCOME, vm.state.value.phase)
+    }
+
+    @Test
+    fun `guess candidates exclude the assassin and the evil they see`() = runTest(dispatcher) {
+        val vm = assassinPhaseVm()
+        assertTrue(vm.state.value.isAssassin)
+        assertEquals(listOf("merlin", "percival"), vm.state.value.guessCandidates)
+    }
+
+    @Test
+    fun `picking a candidate sends nothing until confirmed`() = runTest(dispatcher) {
+        val vm = assassinPhaseVm()
+
+        vm.onAction(GameAction.SelectGuessTarget("percival"))
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals("percival", vm.state.value.guessTarget)
+        assertEquals(0, gameRepository.guessCalls)
+
+        vm.onAction(GameAction.ConfirmGuess)
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals("percival", gameRepository.merlinGuess)
+        assertTrue(vm.state.value.merlinGuessCast)
+    }
 
-        gameRepository.merlinGuess = null
-        vm.onAction(GameAction.GuessMerlin("arthur"))
+    @Test
+    fun `a change of mind before confirming sends the last pick`() = runTest(dispatcher) {
+        val vm = assassinPhaseVm()
+        vm.onAction(GameAction.SelectGuessTarget("percival"))
+        vm.onAction(GameAction.SelectGuessTarget("merlin"))
+        vm.onAction(GameAction.ConfirmGuess)
         dispatcher.scheduler.advanceUntilIdle()
-        assertEquals(null, gameRepository.merlinGuess)
+        assertEquals("merlin", gameRepository.merlinGuess)
+        assertEquals(1, gameRepository.guessCalls)
+    }
+
+    @Test
+    fun `non-candidates cannot be picked and confirming without a pick sends nothing`() = runTest(dispatcher) {
+        val vm = assassinPhaseVm()
+        vm.onAction(GameAction.SelectGuessTarget("morgana")) // a visible evil teammate
+        vm.onAction(GameAction.SelectGuessTarget("arthur")) // themself
+        assertEquals(null, vm.state.value.guessTarget)
+
+        vm.onAction(GameAction.ConfirmGuess)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, gameRepository.guessCalls)
+    }
+
+    @Test
+    fun `the guess is sent once`() = runTest(dispatcher) {
+        val vm = assassinPhaseVm()
+        vm.onAction(GameAction.SelectGuessTarget("percival"))
+        vm.onAction(GameAction.ConfirmGuess)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        vm.onAction(GameAction.SelectGuessTarget("merlin"))
+        vm.onAction(GameAction.ConfirmGuess)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, gameRepository.guessCalls)
+        assertEquals("percival", gameRepository.merlinGuess)
+    }
+
+    @Test
+    fun `a non-assassin cannot send a guess`() = runTest(dispatcher) {
+        val vm = assassinPhaseVm(role = Role.MERLIN, sees = listOf("morgana"))
+        assertFalse(vm.state.value.isAssassin)
+        vm.onAction(GameAction.SelectGuessTarget("percival"))
+        vm.onAction(GameAction.ConfirmGuess)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, gameRepository.guessCalls)
+    }
+
+    @Test
+    fun `a failed guess shows the error and keeps the pick for a retry`() = runTest(dispatcher) {
+        val vm = assassinPhaseVm()
+        gameRepository.guessResult = Result.Failure(DataError.Network.CONFLICT)
+        vm.onAction(GameAction.SelectGuessTarget("percival"))
+        vm.onAction(GameAction.ConfirmGuess)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(DataError.Network.CONFLICT, vm.state.value.error)
+        assertFalse(vm.state.value.merlinGuessCast)
+        assertEquals("percival", vm.state.value.guessTarget)
+
+        gameRepository.guessResult = Result.Success(Unit)
+        vm.onAction(GameAction.ConfirmGuess)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(2, gameRepository.guessCalls)
+        assertTrue(vm.state.value.merlinGuessCast)
     }
 
     @Test

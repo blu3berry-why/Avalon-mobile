@@ -104,6 +104,8 @@ class FakeGameRepository : GameRepository {
     var voteOnTeamArgs: Pair<String, Boolean>? = null
     var voteOnAdventureArgs: Pair<String, Boolean>? = null
     var merlinGuess: String? = null
+    var guessCalls = 0
+    var guessResult: EmptyResult<DataError.Network> = Result.Success(Unit)
 
     override fun observeGameInfo(lobbyCode: String): Flow<Result<GameInfo, DataError.Network>> = infoFlow
 
@@ -129,6 +131,7 @@ class FakeGameRepository : GameRepository {
 
     override suspend fun guessMerlin(lobbyCode: String, username: String): EmptyResult<DataError.Network> {
         merlinGuess = username
-        return Result.Success(Unit)
+        guessCalls++
+        return guessResult
     }
 }

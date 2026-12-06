@@ -3,6 +3,7 @@ package hu.blu3berry.avalon.game
 import androidx.lifecycle.viewModelScope
 import hu.blu3berry.avalon.core.domain.model.Character
 import hu.blu3berry.avalon.core.domain.model.GameInfo
+import hu.blu3berry.avalon.core.domain.model.Role
 import hu.blu3berry.avalon.core.domain.model.Score
 import hu.blu3berry.avalon.core.domain.model.Winner
 import hu.blu3berry.avalon.core.domain.repository.AuthRepository
@@ -41,13 +42,26 @@ data class GameState(
     /** Cleared whenever the adventure number changes. */
     val adventureVoteCast: Boolean = false,
     val merlinGuessCast: Boolean = false,
+    /** The assassin's current pick; nothing is sent until [GameAction.ConfirmGuess]. */
+    val guessTarget: String? = null,
     val selectedTeam: Set<String> = emptySet(),
     val isSubmitting: Boolean = false,
     val error: DataError.Network? = null,
 ) {
     val isKing: Boolean get() = username != null && info?.king == username
     val isOnAdventure: Boolean get() = username != null && info?.selectedForAdventure?.contains(username) == true
-    val isAssassin: Boolean get() = character?.role == hu.blu3berry.avalon.core.domain.model.Role.ASSASSIN
+    val isAssassin: Boolean get() = character?.role == Role.ASSASSIN
+
+    /**
+     * Who the assassin may name: everyone but themself and the evil players they can see.
+     * Oberon is hidden from evil, so he stays in the list — as at the real table.
+     */
+    val guessCandidates: List<String>
+        get() {
+            val players = info?.players ?: return emptyList()
+            val seen = character?.sees.orEmpty().toSet()
+            return players.filter { it != username && it !in seen }
+        }
 
     val phase: GamePhase
         get() {
@@ -69,7 +83,10 @@ sealed interface GameAction {
     data object SubmitTeam : GameAction
     data class VoteOnTeam(val approve: Boolean) : GameAction
     data class VoteOnAdventure(val succeed: Boolean) : GameAction
-    data class GuessMerlin(val player: String) : GameAction
+    /** Assassin picks (or re-picks) the player they believe is Merlin. Sends nothing. */
+    data class SelectGuessTarget(val player: String) : GameAction
+    /** Assassin sends the picked guess. */
+    data object ConfirmGuess : GameAction
     data object DismissError : GameAction
 }
 
@@ -140,7 +157,10 @@ class GameViewModel(
             GameAction.SubmitTeam -> submitTeam()
             is GameAction.VoteOnTeam -> voteOnTeam(action.approve)
             is GameAction.VoteOnAdventure -> voteOnAdventure(action.succeed)
-            is GameAction.GuessMerlin -> guessMerlin(action.player)
+            is GameAction.SelectGuessTarget -> updateState {
+                if (action.player in guessCandidates) copy(guessTarget = action.player) else this
+            }
+            GameAction.ConfirmGuess -> confirmGuess()
             GameAction.DismissError -> updateState { copy(error = null) }
         }
     }
@@ -170,8 +190,10 @@ class GameViewModel(
         }
     }
 
-    private fun guessMerlin(player: String) {
-        if (state.value.merlinGuessCast || state.value.isSubmitting) return
+    private fun confirmGuess() {
+        val current = state.value
+        val player = current.guessTarget ?: return
+        if (!current.isAssassin || current.merlinGuessCast || current.isSubmitting) return
         submit(onSuccess = { copy(merlinGuessCast = true) }) {
             gameRepository.guessMerlin(lobbyCode, player)
         }

@@ -161,26 +161,30 @@ private fun AdventureVote(state: GameState, onAction: (GameAction) -> Unit) {
 
 @Composable
 private fun AssassinGuess(state: GameState, onAction: (GameAction) -> Unit) {
-    val info = state.info ?: return
+    Text("Good completed three quests.", style = MaterialTheme.typography.titleMedium)
     if (!state.isAssassin) {
-        Text("Good found the Grail… but the assassin aims for Merlin.", style = MaterialTheme.typography.titleMedium)
+        Text("The assassin is choosing…", style = MaterialTheme.typography.bodyLarge)
         return
     }
     if (state.merlinGuessCast) {
-        Text("Guess made…", style = MaterialTheme.typography.bodyMedium)
+        Text("Guess sent — waiting for the result…", style = MaterialTheme.typography.bodyMedium)
         return
     }
-    Text("Who is Merlin?", style = MaterialTheme.typography.titleMedium)
-    val candidates = state.character?.let { c -> info.players - c.sees.toSet() - setOfNotNull(state.username) }
-        ?: info.players
-    candidates.forEach { player ->
-        AvalonOutlinedButton(
-            text = player,
-            onClick = { onAction(GameAction.GuessMerlin(player)) },
+    Text("You are the assassin. Who is Merlin?", style = MaterialTheme.typography.bodyLarge)
+    state.guessCandidates.forEach { player ->
+        LabeledCheckboxRow(
+            label = player,
+            checked = player == state.guessTarget,
+            onCheckedChange = { onAction(GameAction.SelectGuessTarget(player)) },
             enabled = !state.isSubmitting,
-            modifier = Modifier.contentWidth(),
         )
     }
+    AvalonButton(
+        text = state.guessTarget?.let { "Name $it as Merlin" } ?: "Pick a player",
+        onClick = { onAction(GameAction.ConfirmGuess) },
+        enabled = state.guessTarget != null && !state.isSubmitting,
+        modifier = Modifier.contentWidth(),
+    )
 }
 
 @Composable

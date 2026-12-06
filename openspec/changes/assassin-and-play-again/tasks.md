@@ -10,7 +10,7 @@ Gate: `export LC_ALL=C.UTF-8; ./gradlew :core:domain:desktopTest :core:data:desk
 
 ## 2. Assassin phase (ViewModel)
 
-- [ ] 2.1 Replace `GuessMerlin` with `SelectGuessTarget` / `ConfirmGuess`, add `guessTarget` and `guessCandidates` to `GameState`; verify new `GameViewModelTest` cases for candidates, pick-then-confirm, change of mind, confirm without a pick, send-once, and a failed guess keeping the selection
+- [x] 2.1 Replace `GuessMerlin` with `SelectGuessTarget` / `ConfirmGuess`, add `guessTarget` and `guessCandidates` to `GameState`; verify new `GameViewModelTest` cases for candidates, pick-then-confirm, change of mind, confirm without a pick, send-once, and a failed guess keeping the selection
 
 ## 3. End of game and Play again (ViewModel)
 

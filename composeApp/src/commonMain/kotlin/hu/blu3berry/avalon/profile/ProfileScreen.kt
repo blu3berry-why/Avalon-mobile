@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.blu3berry.avalon.designsystem.atoms.AvalonButton
+import hu.blu3berry.avalon.designsystem.atoms.AvalonOutlinedButton
 import hu.blu3berry.avalon.designsystem.atoms.AvalonProgress
 import hu.blu3berry.avalon.designsystem.atoms.AvalonTextButton
 import hu.blu3berry.avalon.designsystem.atoms.AvalonTextField
@@ -38,6 +39,13 @@ fun ProfileScreen(
 
             if (state.isLoading) {
                 AvalonProgress()
+            } else if (state.loadFailed) {
+                // The snackbar's Retry expires; this one stays until the profile loads.
+                AvalonOutlinedButton(
+                    text = "Retry",
+                    onClick = { viewModel.onAction(ProfileAction.Retry) },
+                    modifier = Modifier.contentWidth(),
+                )
             } else {
                 state.user?.let { user ->
                     Text(user.username, style = MaterialTheme.typography.headlineSmall)

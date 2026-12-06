@@ -74,6 +74,15 @@ fun LobbyScreen(
                 )
             }
 
+            if (state.settings == null && state.settingsLoadFailed) {
+                // The snackbar's Retry expires; this one stays until settings load.
+                AvalonOutlinedButton(
+                    text = "Retry loading settings",
+                    onClick = { viewModel.onAction(LobbyAction.Retry) },
+                    modifier = Modifier.contentWidth(),
+                )
+            }
+
             AvalonButton(
                 text = "Start game",
                 onClick = { viewModel.onAction(LobbyAction.Start) },

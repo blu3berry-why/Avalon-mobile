@@ -31,7 +31,7 @@
 
 ## 6. Integration
 
-- [ ] 6.1 Run the gate `:core:domain:desktopTest :core:data:desktopTest :composeApp:desktopTest :androidApp:assembleDebug` with test tasks actually executed (not FROM-CACHE / UP-TO-DATE); verify `BUILD SUCCESSFUL` and test counts in `build/test-results`
+- [x] 6.1 Run the gate `:core:domain:desktopTest :core:data:desktopTest :composeApp:desktopTest :androidApp:assembleDebug` with test tasks actually executed (not FROM-CACHE / UP-TO-DATE); verify `BUILD SUCCESSFUL` and test counts in `build/test-results`
 
 ## Workflow follow-up
 

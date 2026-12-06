@@ -70,6 +70,7 @@ sealed interface GameAction {
     data class VoteOnTeam(val approve: Boolean) : GameAction
     data class VoteOnAdventure(val succeed: Boolean) : GameAction
     data class GuessMerlin(val player: String) : GameAction
+    data object DismissError : GameAction
 }
 
 class GameViewModel(
@@ -140,6 +141,7 @@ class GameViewModel(
             is GameAction.VoteOnTeam -> voteOnTeam(action.approve)
             is GameAction.VoteOnAdventure -> voteOnAdventure(action.succeed)
             is GameAction.GuessMerlin -> guessMerlin(action.player)
+            GameAction.DismissError -> updateState { copy(error = null) }
         }
     }
 

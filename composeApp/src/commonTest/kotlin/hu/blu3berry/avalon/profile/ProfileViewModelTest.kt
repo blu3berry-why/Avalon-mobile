@@ -10,6 +10,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -47,7 +49,8 @@ private class FakeAuthRepository : AuthRepository {
         Result.Success(Unit)
     override suspend fun logout() { loggedOut = true }
     override suspend fun isLoggedIn(): Boolean = !loggedOut
-    override suspend fun currentUsername(): String? = "arthur"
+    var username: String? = "arthur"
+    override suspend fun currentUsername(): String? = username
 }
 
 class ProfileViewModelTest {
@@ -108,5 +111,39 @@ class ProfileViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(false, authRepository.loggedOut)
         assertEquals(DataError.Network.SERVER_ERROR, vm.state.value.error)
+    }
+
+    @Test
+    fun `no stored username stops loading and logs out`() = runTest(dispatcher) {
+        authRepository.username = null
+        val vm = vm()
+        assertFalse(vm.state.value.isLoading)
+        assertTrue(authRepository.loggedOut)
+    }
+
+    @Test
+    fun `failed initial load is retryable and retry loads the user`() = runTest(dispatcher) {
+        userRepository.getResult = Result.Failure(DataError.Network.NO_INTERNET)
+        val vm = vm()
+        assertFalse(vm.state.value.isLoading)
+        assertTrue(vm.state.value.loadFailed)
+        assertEquals(DataError.Network.NO_INTERNET, vm.state.value.error)
+
+        userRepository.getResult = Result.Success(arthur)
+        vm.onAction(ProfileAction.DismissError)
+        assertNull(vm.state.value.error)
+        vm.onAction(ProfileAction.Retry)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(arthur, vm.state.value.user)
+        assertFalse(vm.state.value.loadFailed)
+    }
+
+    @Test
+    fun `save failure is not a load failure`() = runTest(dispatcher) {
+        userRepository.updateResult = Result.Failure(DataError.Network.CONFLICT)
+        val vm = vm()
+        vm.onAction(ProfileAction.Save)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertFalse(vm.state.value.loadFailed)
     }
 }

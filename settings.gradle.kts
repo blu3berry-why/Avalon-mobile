@@ -40,3 +40,8 @@ include(":androidApp")
 // Phase 1 — data layer foundation (batch 1: infra only).
 include(":core:domain")
 include(":core:data")
+
+// Design system — tokens -> atoms -> molecules (game-table-polish, board decision #35).
+include(":core:designsystem:foundation")
+include(":core:designsystem:atoms")
+include(":core:designsystem:molecules")

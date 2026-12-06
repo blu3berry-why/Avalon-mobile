@@ -19,16 +19,24 @@ data class LobbyState(
     val players: List<String> = emptyList(),
     /** null until the first successful settings fetch. */
     val settings: LobbySettings? = null,
+    /** False until the first player list arrives; the screen shows a loading state until then. */
+    val playersLoaded: Boolean = false,
+    /** The first settings fetch failed; Retry re-runs it. */
+    val settingsLoadFailed: Boolean = false,
     val isSavingSettings: Boolean = false,
     val isStarting: Boolean = false,
     val error: DataError.Network? = null,
-)
+) {
+    val canRetry: Boolean = settingsLoadFailed
+}
 
 sealed interface LobbyAction {
     data class SettingsChanged(val settings: LobbySettings) : LobbyAction
     data object SaveSettings : LobbyAction
     data object Start : LobbyAction
     data object Leave : LobbyAction
+    data object DismissError : LobbyAction
+    data object Retry : LobbyAction
 }
 
 sealed interface LobbyEvent {
@@ -49,11 +57,22 @@ class LobbyViewModel(
     private val lobbyCode: String get() = state.value.lobbyCode
 
     init {
+        loadSettings()
+        viewModelScope.launch { pollLoop() }
+    }
+
+    private fun loadSettings() {
+        updateState { copy(settingsLoadFailed = false) }
         viewModelScope.launch {
             lobbyRepository.getSettings(lobbyCode)
                 .onSuccess { settings -> updateState { copy(settings = settings) } }
+                .onFailure { error ->
+                    // A 401 is routed back to login by the session manager; nothing to retry.
+                    if (error != DataError.Network.UNAUTHORIZED) {
+                        updateState { copy(error = error, settingsLoadFailed = true) }
+                    }
+                }
         }
-        viewModelScope.launch { pollLoop() }
     }
 
     /**
@@ -66,7 +85,7 @@ class LobbyViewModel(
         while (true) {
             val names = lobbyRepository.getPlayerNames(lobbyCode)
             when (names) {
-                is Result.Success -> updateState { copy(players = names.data) }
+                is Result.Success -> updateState { copy(players = names.data, playersLoaded = true) }
                 is Result.Failure -> {
                     if (names.error == DataError.Network.UNAUTHORIZED) return
                     updateState { copy(error = names.error) }
@@ -89,6 +108,8 @@ class LobbyViewModel(
             LobbyAction.SaveSettings -> saveSettings()
             LobbyAction.Start -> start()
             LobbyAction.Leave -> leave()
+            LobbyAction.DismissError -> updateState { copy(error = null) }
+            LobbyAction.Retry -> if (state.value.canRetry) loadSettings()
         }
     }
 

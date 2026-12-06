@@ -20,11 +20,14 @@ import hu.blu3berry.avalon.auth.RegisterScreen
 import hu.blu3berry.avalon.core.domain.repository.AuthRepository
 import hu.blu3berry.avalon.core.domain.session.AuthEvent
 import hu.blu3berry.avalon.core.domain.session.SessionManager
+import hu.blu3berry.avalon.designsystem.molecules.FullScreenLoading
 import hu.blu3berry.avalon.game.GameScreen
 import hu.blu3berry.avalon.home.HomeScreen
 import hu.blu3berry.avalon.lobby.LobbyScreen
 import hu.blu3berry.avalon.profile.ProfileScreen
-import hu.blu3berry.avalon.theme.AvalonTheme
+import hu.blu3berry.avalon.startup.StartDestination
+import hu.blu3berry.avalon.startup.resolveStartDestination
+import hu.blu3berry.avalon.designsystem.foundation.theme.AvalonTheme
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
@@ -66,11 +69,15 @@ private fun AvalonNavHost(
     authRepository: AuthRepository = koinInject(),
     sessionManager: SessionManager = koinInject(),
 ) {
-    // Start destination depends on a stored token; render nothing for the one frame it takes.
-    val loggedIn by produceState<Boolean?>(initialValue = null) {
-        value = authRepository.isLoggedIn()
+    // Start destination depends on the stored token; show a loading screen until it is known.
+    val start by produceState<StartDestination?>(initialValue = null) {
+        value = resolveStartDestination(authRepository)
     }
-    val startLoggedIn = loggedIn ?: return
+    val startDestination = start
+    if (startDestination == null) {
+        FullScreenLoading()
+        return
+    }
 
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
@@ -87,7 +94,10 @@ private fun AvalonNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = if (startLoggedIn) HomeRoute else LoginRoute(),
+        startDestination = when (startDestination) {
+            StartDestination.HOME -> HomeRoute
+            StartDestination.LOGIN -> LoginRoute()
+        },
     ) {
         composable<LoginRoute> { entry ->
             val route = entry.toRoute<LoginRoute>()

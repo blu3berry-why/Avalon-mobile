@@ -12,15 +12,25 @@ data class HomeState(
     val joinCode: String = "",
     val isLoading: Boolean = false,
     val error: DataError.Network? = null,
+    /** The request that last failed; Retry re-runs it. Cleared by the next attempt. */
+    val failedRequest: HomeRequest? = null,
 ) {
     val canJoin: Boolean = joinCode.isNotBlank() && !isLoading
     val canCreate: Boolean = !isLoading
+    val canRetry: Boolean = failedRequest != null && !isLoading
+}
+
+sealed interface HomeRequest {
+    data object Create : HomeRequest
+    data class Join(val code: String) : HomeRequest
 }
 
 sealed interface HomeAction {
     data class JoinCodeChanged(val value: String) : HomeAction
     data object CreateLobby : HomeAction
     data object JoinLobby : HomeAction
+    data object DismissError : HomeAction
+    data object Retry : HomeAction
 }
 
 sealed interface HomeEvent {
@@ -33,36 +43,51 @@ class HomeViewModel(
 
     override fun onAction(action: HomeAction) {
         when (action) {
-            is HomeAction.JoinCodeChanged -> updateState { copy(joinCode = action.value, error = null) }
+            is HomeAction.JoinCodeChanged ->
+                updateState { copy(joinCode = action.value, error = null, failedRequest = null) }
             HomeAction.CreateLobby -> create()
-            HomeAction.JoinLobby -> join()
+            HomeAction.JoinLobby -> join(state.value.joinCode.trim())
+            HomeAction.DismissError -> updateState { copy(error = null) }
+            HomeAction.Retry -> retry()
+        }
+    }
+
+    private fun retry() {
+        if (!state.value.canRetry) return
+        when (val request = state.value.failedRequest) {
+            HomeRequest.Create -> create()
+            is HomeRequest.Join -> join(request.code)
+            null -> Unit
         }
     }
 
     private fun create() {
         if (!state.value.canCreate) return
-        updateState { copy(isLoading = true, error = null) }
+        updateState { copy(isLoading = true, error = null, failedRequest = null) }
         viewModelScope.launch {
             lobbyRepository.create()
                 .onSuccess { code ->
                     updateState { copy(isLoading = false) }
                     sendEvent(HomeEvent.EnterLobby(code))
                 }
-                .onFailure { error -> updateState { copy(isLoading = false, error = error) } }
+                .onFailure { error ->
+                    updateState { copy(isLoading = false, error = error, failedRequest = HomeRequest.Create) }
+                }
         }
     }
 
-    private fun join() {
-        val code = state.value.joinCode.trim()
-        if (!state.value.canJoin) return
-        updateState { copy(isLoading = true, error = null) }
+    private fun join(code: String) {
+        if (code.isBlank() || state.value.isLoading) return
+        updateState { copy(isLoading = true, error = null, failedRequest = null) }
         viewModelScope.launch {
             lobbyRepository.join(code)
                 .onSuccess {
                     updateState { copy(isLoading = false) }
                     sendEvent(HomeEvent.EnterLobby(code))
                 }
-                .onFailure { error -> updateState { copy(isLoading = false, error = error) } }
+                .onFailure { error ->
+                    updateState { copy(isLoading = false, error = error, failedRequest = HomeRequest.Join(code)) }
+                }
         }
     }
 }

@@ -58,13 +58,26 @@ class FakeLobbyRepository : LobbyRepository {
     var playerNamesResults = ArrayDeque<Result<List<String>, DataError.Network>>()
     var playerNamesCalls = 0
     var updatedSettings: LobbySettings? = null
+    var createCalls = 0
+    val joinedCodes = mutableListOf<String>()
+    var settingsCalls = 0
 
-    override suspend fun create() = createResult
-    override suspend fun join(lobbyCode: String) = joinResult
+    override suspend fun create(): Result<String, DataError.Network> {
+        createCalls++
+        return createResult
+    }
+
+    override suspend fun join(lobbyCode: String): EmptyResult<DataError.Network> {
+        joinedCodes += lobbyCode
+        return joinResult
+    }
     override suspend fun leave(lobbyCode: String) = leaveResult
     override suspend fun start(lobbyCode: String) = startResult
 
-    override suspend fun getSettings(lobbyCode: String) = settingsResult
+    override suspend fun getSettings(lobbyCode: String): Result<LobbySettings, DataError.Network> {
+        settingsCalls++
+        return settingsResult
+    }
 
     override suspend fun updateSettings(
         lobbyCode: String,

@@ -1,29 +1,23 @@
 package hu.blu3berry.avalon.game
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.blu3berry.avalon.core.domain.model.Score
 import hu.blu3berry.avalon.core.domain.model.Winner
+import hu.blu3berry.avalon.designsystem.atoms.AvalonButton
+import hu.blu3berry.avalon.designsystem.atoms.AvalonOutlinedButton
+import hu.blu3berry.avalon.designsystem.atoms.AvalonProgress
+import hu.blu3berry.avalon.designsystem.atoms.AvalonTextButton
+import hu.blu3berry.avalon.designsystem.atoms.contentWidth
+import hu.blu3berry.avalon.designsystem.foundation.theme.extended
+import hu.blu3berry.avalon.designsystem.molecules.AvalonButtonRow
+import hu.blu3berry.avalon.designsystem.molecules.AvalonScreenScaffold
+import hu.blu3berry.avalon.designsystem.molecules.LabeledCheckboxRow
+import hu.blu3berry.avalon.designsystem.molecules.ScreenContent
 import hu.blu3berry.avalon.ui.toUserMessage
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -36,38 +30,33 @@ fun GameScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text("Round ${state.info?.currentRound ?: "–"}", style = MaterialTheme.typography.titleMedium)
-        state.info?.let { ScoreRow(it.scores) }
+    // No retry here: a dropped poll retries on the next tick, and a failed vote is re-sent
+    // with the same button.
+    AvalonScreenScaffold(
+        errorMessage = state.error?.toUserMessage(),
+        onDismissError = { viewModel.onAction(GameAction.DismissError) },
+    ) { padding ->
+        ScreenContent(contentPadding = padding) {
+            Text("Round ${state.info?.currentRound ?: "–"}", style = MaterialTheme.typography.titleMedium)
+            state.info?.let { ScoreRow(it.scores) }
 
-        RoleSection(state, onToggle = { viewModel.onAction(GameAction.ToggleRoleVisible) })
+            RoleSection(state, onToggle = { viewModel.onAction(GameAction.ToggleRoleVisible) })
 
-        when (state.phase) {
-            GamePhase.LOADING -> CircularProgressIndicator()
-            GamePhase.TEAM_SELECTION -> TeamSelection(state, viewModel::onAction)
-            GamePhase.TEAM_VOTE -> TeamVote(state, viewModel::onAction)
-            GamePhase.ADVENTURE_VOTE -> AdventureVote(state, viewModel::onAction)
-            GamePhase.ASSASSIN_GUESS -> AssassinGuess(state, viewModel::onAction)
-            GamePhase.OUTCOME -> Outcome(state, onExit)
-        }
-
-        state.error?.let {
-            Text(
-                it.toUserMessage(),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            when (state.phase) {
+                GamePhase.LOADING -> AvalonProgress()
+                GamePhase.TEAM_SELECTION -> TeamSelection(state, viewModel::onAction)
+                GamePhase.TEAM_VOTE -> TeamVote(state, viewModel::onAction)
+                GamePhase.ADVENTURE_VOTE -> AdventureVote(state, viewModel::onAction)
+                GamePhase.ASSASSIN_GUESS -> AssassinGuess(state, viewModel::onAction)
+                GamePhase.OUTCOME -> Outcome(state, onExit)
+            }
         }
     }
 }
 
 @Composable
 private fun ScoreRow(scores: List<Score>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    AvalonButtonRow {
         scores.forEach { score ->
             Text(
                 when (score) {
@@ -83,17 +72,15 @@ private fun ScoreRow(scores: List<Score>) {
 @Composable
 private fun RoleSection(state: GameState, onToggle: () -> Unit) {
     val character = state.character ?: return
-    TextButton(onClick = onToggle) {
-        Text(if (state.roleVisible) "Hide role" else "Show role")
-    }
+    AvalonTextButton(text = if (state.roleVisible) "Hide role" else "Show role", onClick = onToggle)
     if (state.roleVisible) {
         Text(
             character.role.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() },
             style = MaterialTheme.typography.headlineSmall,
             color = if (character.role.isEvil) {
-                MaterialTheme.colorScheme.error
+                MaterialTheme.colorScheme.extended.evil
             } else {
-                MaterialTheme.colorScheme.primary
+                MaterialTheme.colorScheme.extended.good
             },
         )
         if (character.sees.isNotEmpty()) {
@@ -111,25 +98,18 @@ private fun TeamSelection(state: GameState, onAction: (GameAction) -> Unit) {
             style = MaterialTheme.typography.titleMedium,
         )
         info.players.forEach { player ->
-            Row(
-                modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(player)
-                Checkbox(
-                    checked = player in state.selectedTeam,
-                    onCheckedChange = { onAction(GameAction.ToggleTeamMember(player)) },
-                )
-            }
+            LabeledCheckboxRow(
+                label = player,
+                checked = player in state.selectedTeam,
+                onCheckedChange = { onAction(GameAction.ToggleTeamMember(player)) },
+            )
         }
-        Button(
+        AvalonButton(
+            text = "Propose team (${state.selectedTeam.size}/${info.playerSelectNum})",
             onClick = { onAction(GameAction.SubmitTeam) },
             enabled = state.selectedTeam.size == info.playerSelectNum && !state.isSubmitting,
-            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
-        ) {
-            Text("Propose team (${state.selectedTeam.size}/${info.playerSelectNum})")
-        }
+            modifier = Modifier.contentWidth(),
+        )
     } else {
         Text(
             "King ${info.king ?: "?"} is picking the team…",
@@ -194,13 +174,12 @@ private fun AssassinGuess(state: GameState, onAction: (GameAction) -> Unit) {
     val candidates = state.character?.let { c -> info.players - c.sees.toSet() - setOfNotNull(state.username) }
         ?: info.players
     candidates.forEach { player ->
-        OutlinedButton(
+        AvalonOutlinedButton(
+            text = player,
             onClick = { onAction(GameAction.GuessMerlin(player)) },
             enabled = !state.isSubmitting,
-            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
-        ) {
-            Text(player)
-        }
+            modifier = Modifier.contentWidth(),
+        )
     }
 }
 
@@ -215,9 +194,7 @@ private fun Outcome(state: GameState, onExit: () -> Unit) {
         },
         style = MaterialTheme.typography.headlineMedium,
     )
-    Button(onClick = onExit, modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth()) {
-        Text("Back to home")
-    }
+    AvalonButton(text = "Back to home", onClick = onExit, modifier = Modifier.contentWidth())
 }
 
 @Composable
@@ -229,8 +206,8 @@ private fun VoteButtons(
     onSecond: () -> Unit,
     secondEnabled: Boolean = true,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button(onClick = onFirst, enabled = enabled) { Text(first) }
-        OutlinedButton(onClick = onSecond, enabled = enabled && secondEnabled) { Text(second) }
+    AvalonButtonRow {
+        AvalonButton(text = first, onClick = onFirst, enabled = enabled)
+        AvalonOutlinedButton(text = second, onClick = onSecond, enabled = enabled && secondEnabled)
     }
 }

@@ -119,4 +119,24 @@ class AuthViewModelsTest {
         assertEquals(DataError.Network.CONFLICT, vm.state.value.error)
         assertEquals(0, repository.loginCalls)
     }
+
+    @Test
+    fun `login error can be dismissed`() = runTest(dispatcher) {
+        repository.loginResult = Result.Failure(DataError.Network.UNAUTHORIZED)
+        val vm = loginVm()
+        vm.onAction(LoginAction.Submit)
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onAction(LoginAction.DismissError)
+        assertNull(vm.state.value.error)
+    }
+
+    @Test
+    fun `register error can be dismissed`() = runTest(dispatcher) {
+        repository.registerResult = Result.Failure(DataError.Network.CONFLICT)
+        val vm = registerVm()
+        vm.onAction(RegisterAction.Submit)
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onAction(RegisterAction.DismissError)
+        assertNull(vm.state.value.error)
+    }
 }

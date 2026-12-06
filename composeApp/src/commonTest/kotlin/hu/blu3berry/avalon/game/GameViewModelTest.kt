@@ -172,4 +172,14 @@ class GameViewModelTest {
         emit(gameInfo())
         assertEquals(null, vm.state.value.error)
     }
+
+    @Test
+    fun `game error can be dismissed`() = runTest(dispatcher) {
+        val vm = vm()
+        dispatcher.scheduler.advanceUntilIdle()
+        gameRepository.infoFlow.emit(Result.Failure(DataError.Network.SERVICE_UNAVAILABLE))
+        dispatcher.scheduler.advanceUntilIdle()
+        vm.onAction(GameAction.DismissError)
+        assertEquals(null, vm.state.value.error)
+    }
 }

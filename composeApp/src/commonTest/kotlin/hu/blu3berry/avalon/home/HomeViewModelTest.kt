@@ -8,6 +8,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -53,5 +56,62 @@ class HomeViewModelTest {
         vm.onAction(HomeAction.JoinLobby)
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(DataError.Network.NOT_FOUND, vm.state.value.error)
+    }
+
+    @Test
+    fun `dismissing an error clears it but keeps the retry`() = runTest(dispatcher) {
+        repository.joinResult = Result.Failure(DataError.Network.NO_INTERNET)
+        val vm = HomeViewModel(repository)
+        vm.onAction(HomeAction.JoinCodeChanged("ABCD"))
+        vm.onAction(HomeAction.JoinLobby)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(vm.state.value.canRetry)
+
+        vm.onAction(HomeAction.DismissError)
+        assertNull(vm.state.value.error)
+        assertTrue(vm.state.value.canRetry)
+    }
+
+    @Test
+    fun `retry re-sends a failed join with the same code`() = runTest(dispatcher) {
+        repository.joinResult = Result.Failure(DataError.Network.NO_INTERNET)
+        val vm = HomeViewModel(repository)
+        vm.onAction(HomeAction.JoinCodeChanged(" ABCD "))
+        vm.onAction(HomeAction.JoinLobby)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        repository.joinResult = Result.Success(Unit)
+        vm.events.test {
+            vm.onAction(HomeAction.DismissError)
+            vm.onAction(HomeAction.Retry)
+            assertEquals(HomeEvent.EnterLobby("ABCD"), awaitItem())
+        }
+        assertEquals(listOf("ABCD", "ABCD"), repository.joinedCodes)
+        assertFalse(vm.state.value.canRetry)
+    }
+
+    @Test
+    fun `retry re-sends a failed create`() = runTest(dispatcher) {
+        repository.createResult = Result.Failure(DataError.Network.SERVER_ERROR)
+        val vm = HomeViewModel(repository)
+        vm.onAction(HomeAction.CreateLobby)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(DataError.Network.SERVER_ERROR, vm.state.value.error)
+
+        repository.createResult = Result.Success("WXYZ")
+        vm.events.test {
+            vm.onAction(HomeAction.Retry)
+            assertEquals(HomeEvent.EnterLobby("WXYZ"), awaitItem())
+        }
+        assertEquals(2, repository.createCalls)
+    }
+
+    @Test
+    fun `retry does nothing when nothing failed`() = runTest(dispatcher) {
+        val vm = HomeViewModel(repository)
+        vm.onAction(HomeAction.Retry)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, repository.createCalls)
+        assertTrue(repository.joinedCodes.isEmpty())
     }
 }

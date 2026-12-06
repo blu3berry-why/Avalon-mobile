@@ -8,6 +8,7 @@ import hu.blu3berry.avalon.core.domain.model.Score
 import hu.blu3berry.avalon.core.domain.model.Winner
 import hu.blu3berry.avalon.core.domain.repository.AuthRepository
 import hu.blu3berry.avalon.core.domain.repository.GameRepository
+import hu.blu3berry.avalon.core.domain.repository.LobbyRepository
 import hu.blu3berry.avalon.core.domain.result.DataError
 import hu.blu3berry.avalon.core.domain.result.Result
 import hu.blu3berry.avalon.core.domain.result.onFailure
@@ -29,6 +30,16 @@ enum class GamePhase {
     ASSASSIN_GUESS,
     /** The game is over. */
     OUTCOME,
+}
+
+/** How a finished game was decided; derived from the winner and whether the assassin guessed. */
+enum class EndReason {
+    /** Evil won because the assassin named Merlin. */
+    ASSASSIN_FOUND_MERLIN,
+    /** Good won because the assassin named someone else. */
+    ASSASSIN_MISSED,
+    /** No guess was made: three failed quests, five rejected teams, or good with no assassin. */
+    QUESTS,
 }
 
 data class GameState(
@@ -63,6 +74,17 @@ data class GameState(
             return players.filter { it != username && it !in seen }
         }
 
+    val endReason: EndReason?
+        get() {
+            val info = info ?: return null
+            return when {
+                info.winner == Winner.NOT_DECIDED -> null
+                !info.assassinHasGuessed -> EndReason.QUESTS
+                info.winner == Winner.EVIL -> EndReason.ASSASSIN_FOUND_MERLIN
+                else -> EndReason.ASSASSIN_MISSED
+            }
+        }
+
     val phase: GamePhase
         get() {
             val info = info ?: return GamePhase.LOADING
@@ -87,11 +109,25 @@ sealed interface GameAction {
     data class SelectGuessTarget(val player: String) : GameAction
     /** Assassin sends the picked guess. */
     data object ConfirmGuess : GameAction
+    /** Any player, once the game has a winner: start the next game in the same lobby. */
+    data object PlayAgain : GameAction
     data object DismissError : GameAction
+}
+
+/**
+ * True when [next] is a new game in the same lobby rather than the next poll of this one: the
+ * winner was cleared, or quests were un-decided (the server never does that within a game, so
+ * this catches a device that missed the end-of-game poll).
+ */
+internal fun GameInfo.isReplacedBy(next: GameInfo): Boolean {
+    if (next.winner != Winner.NOT_DECIDED) return false
+    val decided = { info: GameInfo -> info.scores.count { it != Score.UNDECIDED } }
+    return winner != Winner.NOT_DECIDED || decided(next) < decided(this)
 }
 
 class GameViewModel(
     private val gameRepository: GameRepository,
+    private val lobbyRepository: LobbyRepository,
     authRepository: AuthRepository,
     lobbyCode: String,
 ) : MviViewModel<GameState, GameAction, Nothing>(GameState(lobbyCode)) {
@@ -120,18 +156,34 @@ class GameViewModel(
 
     private suspend fun onInfo(info: GameInfo) {
         val previous = state.value.info
+        val newGame = previous != null && previous.isReplacedBy(info)
         updateState {
-            copy(
+            // Play again: forget everything about the last game, including the role, so the
+            // "fetch while null" rule below picks up the newly dealt one.
+            val base = if (newGame) {
+                copy(
+                    character = null,
+                    roleVisible = false,
+                    teamVoteCast = false,
+                    adventureVoteCast = false,
+                    merlinGuessCast = false,
+                    guessTarget = null,
+                    selectedTeam = emptySet(),
+                )
+            } else {
+                this
+            }
+            base.copy(
                 info = info,
                 error = null,
                 // A new proposal or round gets a fresh team vote…
-                teamVoteCast = teamVoteCast && previous != null &&
+                teamVoteCast = base.teamVoteCast && previous != null &&
                     previous.selectedForAdventure == info.selectedForAdventure &&
                     previous.currentRound == info.currentRound,
                 // …and a new adventure gets fresh success/fail cards.
-                adventureVoteCast = adventureVoteCast &&
+                adventureVoteCast = base.adventureVoteCast &&
                     previous?.currentAdventure == info.currentAdventure,
-                selectedTeam = if (previous?.currentRound == info.currentRound) selectedTeam else emptySet(),
+                selectedTeam = if (previous?.currentRound == info.currentRound) base.selectedTeam else emptySet(),
             )
         }
         // The character is fixed at start; fetch until it lands (early polls can race the
@@ -161,6 +213,7 @@ class GameViewModel(
                 if (action.player in guessCandidates) copy(guessTarget = action.player) else this
             }
             GameAction.ConfirmGuess -> confirmGuess()
+            GameAction.PlayAgain -> playAgain()
             GameAction.DismissError -> updateState { copy(error = null) }
         }
     }
@@ -196,6 +249,22 @@ class GameViewModel(
         if (!current.isAssassin || current.merlinGuessCast || current.isSubmitting) return
         submit(onSuccess = { copy(merlinGuessCast = true) }) {
             gameRepository.guessMerlin(lobbyCode, player)
+        }
+    }
+
+    private fun playAgain() {
+        val current = state.value
+        if (current.phase != GamePhase.OUTCOME || current.isSubmitting) return
+        updateState { copy(isSubmitting = true, error = null) }
+        viewModelScope.launch {
+            lobbyRepository.start(lobbyCode)
+                .onSuccess { updateState { copy(isSubmitting = false) } }
+                .onFailure { error ->
+                    // 409: another player already started the next game — the next poll brings
+                    // it in, so losing that race is not an error.
+                    val shown = error.takeUnless { it == DataError.Network.CONFLICT }
+                    updateState { copy(isSubmitting = false, error = shown) }
+                }
         }
     }
 

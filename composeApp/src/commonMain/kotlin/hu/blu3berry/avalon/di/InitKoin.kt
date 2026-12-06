@@ -24,7 +24,12 @@ val appModule = module {
         LobbyViewModel(lobbyRepository = get(), gameRepository = get(), lobbyCode = lobbyCode)
     }
     viewModel { (lobbyCode: String) ->
-        GameViewModel(gameRepository = get(), authRepository = get(), lobbyCode = lobbyCode)
+        GameViewModel(
+            gameRepository = get(),
+            lobbyRepository = get(),
+            authRepository = get(),
+            lobbyCode = lobbyCode,
+        )
     }
 }
 

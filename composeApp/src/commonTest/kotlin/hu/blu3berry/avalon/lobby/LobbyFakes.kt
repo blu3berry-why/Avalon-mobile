@@ -72,7 +72,11 @@ class FakeLobbyRepository : LobbyRepository {
         return joinResult
     }
     override suspend fun leave(lobbyCode: String) = leaveResult
-    override suspend fun start(lobbyCode: String) = startResult
+    val startedCodes = mutableListOf<String>()
+    override suspend fun start(lobbyCode: String): EmptyResult<DataError.Network> {
+        startedCodes += lobbyCode
+        return startResult
+    }
 
     override suspend fun getSettings(lobbyCode: String): Result<LobbySettings, DataError.Network> {
         settingsCalls++

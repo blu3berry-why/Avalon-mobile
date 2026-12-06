@@ -9,6 +9,7 @@ import hu.blu3berry.avalon.core.domain.result.DataError
 import hu.blu3berry.avalon.core.domain.result.EmptyResult
 import hu.blu3berry.avalon.core.domain.result.Result
 import hu.blu3berry.avalon.lobby.FakeGameRepository
+import hu.blu3berry.avalon.lobby.FakeLobbyRepository
 import hu.blu3berry.avalon.lobby.gameInfo
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -36,6 +37,7 @@ class GameViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val gameRepository = FakeGameRepository()
+    private val lobbyRepository = FakeLobbyRepository()
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -44,7 +46,7 @@ class GameViewModelTest {
     fun tearDown() = Dispatchers.resetMain()
 
     private fun vm(username: String? = "arthur") =
-        GameViewModel(gameRepository, FakeAuthRepository(username), "ABCD")
+        GameViewModel(gameRepository, lobbyRepository, FakeAuthRepository(username), "ABCD")
 
     /** Emits and drains the scheduler so the collector has fully processed the value. */
     private suspend fun emit(info: hu.blu3berry.avalon.core.domain.model.GameInfo) {
@@ -257,6 +259,141 @@ class GameViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(2, gameRepository.guessCalls)
         assertTrue(vm.state.value.merlinGuessCast)
+    }
+
+    // --- End of game -------------------------------------------------------------------
+
+    @Test
+    fun `end reason says the assassin found Merlin`() = runTest(dispatcher) {
+        val vm = vm()
+        dispatcher.scheduler.advanceUntilIdle()
+        emit(gameInfo(scores = goodThree, winner = Winner.EVIL, assassinHasGuessed = true))
+        assertEquals(GamePhase.OUTCOME, vm.state.value.phase)
+        assertEquals(EndReason.ASSASSIN_FOUND_MERLIN, vm.state.value.endReason)
+    }
+
+    @Test
+    fun `end reason says the assassin missed`() = runTest(dispatcher) {
+        val vm = vm()
+        dispatcher.scheduler.advanceUntilIdle()
+        emit(gameInfo(scores = goodThree, winner = Winner.GOOD, assassinHasGuessed = true))
+        assertEquals(EndReason.ASSASSIN_MISSED, vm.state.value.endReason)
+    }
+
+    @Test
+    fun `end reason says decided on quests when nobody guessed`() = runTest(dispatcher) {
+        val vm = vm()
+        dispatcher.scheduler.advanceUntilIdle()
+        emit(gameInfo(scores = listOf(Score.EVIL, Score.EVIL, Score.EVIL), winner = Winner.EVIL))
+        assertEquals(EndReason.QUESTS, vm.state.value.endReason)
+
+        emit(gameInfo(scores = goodThree))
+        assertEquals(null, vm.state.value.endReason)
+    }
+
+    // --- Play again ----------------------------------------------------------------------
+
+    private suspend fun finishedGameVm(): GameViewModel {
+        val vm = vm()
+        dispatcher.scheduler.advanceUntilIdle()
+        emit(gameInfo(scores = goodThree, winner = Winner.GOOD, assassinHasGuessed = true))
+        return vm
+    }
+
+    @Test
+    fun `play again starts the same lobby once`() = runTest(dispatcher) {
+        val vm = finishedGameVm()
+        vm.onAction(GameAction.PlayAgain)
+        assertTrue(vm.state.value.isSubmitting)
+        vm.onAction(GameAction.PlayAgain) // in flight: ignored
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf("ABCD"), lobbyRepository.startedCodes)
+        assertFalse(vm.state.value.isSubmitting)
+        assertEquals(null, vm.state.value.error)
+    }
+
+    @Test
+    fun `play again does nothing while the game is still running`() = runTest(dispatcher) {
+        val vm = vm()
+        dispatcher.scheduler.advanceUntilIdle()
+        emit(gameInfo(scores = goodThree))
+        vm.onAction(GameAction.PlayAgain)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(lobbyRepository.startedCodes.isEmpty())
+    }
+
+    @Test
+    fun `losing the play again race is not an error`() = runTest(dispatcher) {
+        val vm = finishedGameVm()
+        lobbyRepository.startResult = Result.Failure(DataError.Network.CONFLICT)
+        vm.onAction(GameAction.PlayAgain)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(null, vm.state.value.error)
+        assertFalse(vm.state.value.isSubmitting)
+    }
+
+    @Test
+    fun `other play again failures are shown`() = runTest(dispatcher) {
+        val vm = finishedGameVm()
+        lobbyRepository.startResult = Result.Failure(DataError.Network.SERVICE_UNAVAILABLE)
+        vm.onAction(GameAction.PlayAgain)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(DataError.Network.SERVICE_UNAVAILABLE, vm.state.value.error)
+    }
+
+    @Test
+    fun `a new game after the end resets the table and fetches the new role`() = runTest(dispatcher) {
+        val vm = assassinPhaseVm()
+        vm.onAction(GameAction.ToggleRoleVisible)
+        vm.onAction(GameAction.SelectGuessTarget("percival"))
+        vm.onAction(GameAction.ConfirmGuess)
+        dispatcher.scheduler.advanceUntilIdle()
+        emit(gameInfo(scores = goodThree, players = table, winner = Winner.GOOD, assassinHasGuessed = true))
+        assertEquals(GamePhase.OUTCOME, vm.state.value.phase)
+
+        val arnold = Character(role = Role.ARNOLD, sees = emptyList())
+        gameRepository.characterResult = Result.Success(arnold)
+        emit(gameInfo(currentRound = 1, king = "arthur", players = table, playerSelectNum = 2))
+
+        val state = vm.state.value
+        assertEquals(GamePhase.TEAM_SELECTION, state.phase)
+        assertEquals(arnold, state.character)
+        assertFalse(state.roleVisible)
+        assertFalse(state.merlinGuessCast)
+        assertEquals(null, state.guessTarget)
+        assertFalse(state.teamVoteCast)
+        assertFalse(state.adventureVoteCast)
+    }
+
+    @Test
+    fun `a device that missed the end still notices the new game`() = runTest(dispatcher) {
+        val merlin = Character(role = Role.MERLIN, sees = listOf("morgana"))
+        gameRepository.characterResult = Result.Success(merlin)
+        val vm = vm()
+        dispatcher.scheduler.advanceUntilIdle()
+        emit(gameInfo(currentRound = 3, scores = listOf(Score.GOOD, Score.EVIL)))
+        assertEquals(merlin, vm.state.value.character)
+
+        val servant = Character(role = Role.SERVANT_OF_ARTHUR, sees = emptyList())
+        gameRepository.characterResult = Result.Success(servant)
+        emit(gameInfo(currentRound = 1, scores = List(5) { Score.UNDECIDED }))
+        assertEquals(servant, vm.state.value.character)
+    }
+
+    @Test
+    fun `an ordinary next poll is not a new game`() = runTest(dispatcher) {
+        val merlin = Character(role = Role.MERLIN, sees = listOf("morgana"))
+        gameRepository.characterResult = Result.Success(merlin)
+        val vm = vm()
+        dispatcher.scheduler.advanceUntilIdle()
+        emit(gameInfo(currentRound = 2, scores = listOf(Score.GOOD)))
+        vm.onAction(GameAction.ToggleRoleVisible)
+
+        gameRepository.characterResult = Result.Failure(DataError.Network.SERVER_ERROR)
+        emit(gameInfo(currentRound = 3, scores = listOf(Score.GOOD, Score.EVIL)))
+        assertEquals(merlin, vm.state.value.character)
+        assertTrue(vm.state.value.roleVisible)
     }
 
     @Test

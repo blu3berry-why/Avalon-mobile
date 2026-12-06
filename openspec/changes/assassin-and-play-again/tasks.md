@@ -14,9 +14,9 @@ Gate: `export LC_ALL=C.UTF-8; ./gradlew :core:domain:desktopTest :core:data:desk
 
 ## 3. End of game and Play again (ViewModel)
 
-- [ ] 3.1 Add `EndReason` derivation to `GameState`; verify `GameViewModelTest` cases for assassin found Merlin, assassin missed, and decided on quests
-- [ ] 3.2 Inject `LobbyRepository` into `GameViewModel` (Koin wiring included) and add `PlayAgain`: sends one start for the lobby, disabled while in flight, 409 swallowed, other errors shown; verify `GameViewModelTest` cases for each
-- [ ] 3.3 Detect a new game in `onInfo` (winner cleared, or fewer decided quests) and reset role, role visibility, cast flags and selections; verify `GameViewModelTest` cases for both detection rules, including the new role being fetched
+- [x] 3.1 Add `EndReason` derivation to `GameState`; verify `GameViewModelTest` cases for assassin found Merlin, assassin missed, and decided on quests
+- [x] 3.2 Inject `LobbyRepository` into `GameViewModel` (Koin wiring included) and add `PlayAgain`: sends one start for the lobby, disabled while in flight, 409 swallowed, other errors shown; verify `GameViewModelTest` cases for each
+- [x] 3.3 Detect a new game in `onInfo` (winner cleared, or fewer decided quests) and reset role, role visibility, cast flags and selections; verify `GameViewModelTest` cases for both detection rules, including the new role being fetched
 
 ## 4. Game screen
 

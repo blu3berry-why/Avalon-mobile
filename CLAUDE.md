@@ -51,9 +51,21 @@ Module graph (typesafe project accessors, e.g. `projects.core.domain`):
 
 - `:core:domain` — pure Kotlin: models, `GameRepository` interface, `Result`/`DataError`, `SessionManager`/`AuthEvent` contracts. No Android/Ktor deps.
 - `:core:data` — implements domain contracts. Contains the generated API clients, Kraft mappers, repositories, token storage, Koin module.
+- `:core:designsystem:foundation` → `:atoms` → `:molecules` — the design system (see below). Each layer depends only on the ones before it; the Gradle dependencies enforce the direction.
 - `:composeApp` — shared Compose UI + wiring, consumed by all three platforms. Desktop `main` lives here.
 - `:androidApp` — thin Android application shell (manifest, network security config, launcher).
 - `build-logic/` — included build with convention plugins; all module build scripts are thin and apply `libs.plugins.convention.*` aliases. Library modules build klibs only; `:composeApp` is the **single** producer of the iOS framework (re-adding `binaries.framework` to a library plugin regresses this).
+
+### Design system layering (board decision #35 — non-negotiable)
+
+Tokens → atoms → molecules → screens, mirroring Re-Claw's `core/designsystem`:
+
+- `foundation` — colour (`Color.kt`, `ExtendedColors` good/evil), type, spacing (`MaterialTheme.spacing`), shapes, sizes (`MaterialTheme.sizes`) and `AvalonTheme`. The only place style values are written down.
+- `atoms` — single controls (`AvalonButton`, `AvalonTextField`, `AvalonSwitch`, `AvalonProgress`, …, plus `Modifier.contentWidth()`).
+- `molecules` — compositions (`AvalonScreenScaffold` with the error snackbar + Retry, `ScreenContent`, `FullScreenLoading`, `LabeledSwitchRow`, `ConfirmDialog`, …).
+- Screens in `:composeApp` use molecules, atoms and tokens. Plain `Text` and layout primitives (`Column`/`Row`/`Box`) are fine; raw Material controls and `dp`/`sp`/colour/shape literals are not.
+
+`composeApp/src/desktopTest/.../architecture/DesignSystemConventionsTest.kt` fails the build on literals or raw Material control imports outside `core/designsystem/`. Its failure message names the token or atom to use. Visual identity (fonts, role art, launcher icon) is deferred; when it lands it changes `foundation` only.
 
 ### Generated API clients (kmpgen)
 

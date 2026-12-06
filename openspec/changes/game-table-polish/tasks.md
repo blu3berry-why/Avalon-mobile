@@ -26,8 +26,8 @@
 
 ## 5. Enforcement and docs
 
-- [ ] 5.1 Add `DesignSystemConventionsTest` (colour/shape/dp literals and raw Material control imports outside the design-system modules); verify it passes on the rebuilt screens and fails when a literal is introduced (checked once by hand, then reverted)
-- [ ] 5.2 Update `CLAUDE.md` (module graph + layering rule + where the convention test lives) and annotate `docs/work-plan.md` Phase 3 with what this change delivered; verify by reading the diff
+- [x] 5.1 Add `DesignSystemConventionsTest` (colour/shape/dp literals and raw Material control imports outside the design-system modules); verify it passes on the rebuilt screens and fails when a literal is introduced (checked once by hand, then reverted)
+- [x] 5.2 Update `CLAUDE.md` (module graph + layering rule + where the convention test lives) and annotate `docs/work-plan.md` Phase 3 with what this change delivered; verify by reading the diff
 
 ## 6. Integration
 

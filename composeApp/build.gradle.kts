@@ -61,3 +61,13 @@ compose.desktop {
         }
     }
 }
+
+// DesignSystemConventionsTest scans production sources across the repo (not only this
+// module's classes), so the scanned trees are declared inputs: editing a screen re-runs it
+// instead of reusing a cached pass.
+tasks.withType<Test>().configureEach {
+    val repoRoot = rootDir
+    systemProperty("avalon.repoRoot", repoRoot.absolutePath)
+    inputs.dir(layout.projectDirectory.dir("src")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(repoRoot.resolve("androidApp/src")).withPathSensitivity(PathSensitivity.RELATIVE)
+}

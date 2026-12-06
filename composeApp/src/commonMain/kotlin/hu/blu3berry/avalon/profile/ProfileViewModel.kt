@@ -19,6 +19,8 @@ data class ProfileState(
     val isSaving: Boolean = false,
     val saved: Boolean = false,
     val error: DataError.Network? = null,
+    /** The initial load failed; Retry re-runs it. */
+    val loadFailed: Boolean = false,
 )
 
 sealed interface ProfileAction {
@@ -27,6 +29,8 @@ sealed interface ProfileAction {
     data object Save : ProfileAction
     data object Logout : ProfileAction
     data object DeleteAccount : ProfileAction
+    data object DismissError : ProfileAction
+    data object Retry : ProfileAction
 }
 
 class ProfileViewModel(
@@ -35,10 +39,17 @@ class ProfileViewModel(
 ) : MviViewModel<ProfileState, ProfileAction, Nothing>(ProfileState(isLoading = true)) {
 
     init {
+        load()
+    }
+
+    private fun load() {
+        updateState { copy(isLoading = true, loadFailed = false, error = null) }
         viewModelScope.launch {
             val username = authRepository.currentUsername()
             if (username == null) {
                 // No stored identity (e.g. pre-Phase-4 login) — logout routes back to auth.
+                // Stop loading first, so the screen never spins if that navigation doesn't happen.
+                updateState { copy(isLoading = false) }
                 authRepository.logout()
                 return@launch
             }
@@ -48,7 +59,9 @@ class ProfileViewModel(
                         copy(user = user, email = user.email.orEmpty(), isLoading = false)
                     }
                 }
-                .onFailure { error -> updateState { copy(isLoading = false, error = error) } }
+                .onFailure { error ->
+                    updateState { copy(isLoading = false, error = error, loadFailed = true) }
+                }
         }
     }
 
@@ -61,6 +74,8 @@ class ProfileViewModel(
             ProfileAction.Save -> save()
             ProfileAction.Logout -> viewModelScope.launch { authRepository.logout() }
             ProfileAction.DeleteAccount -> delete()
+            ProfileAction.DismissError -> updateState { copy(error = null) }
+            ProfileAction.Retry -> if (state.value.loadFailed && !state.value.isLoading) load()
         }
     }
 

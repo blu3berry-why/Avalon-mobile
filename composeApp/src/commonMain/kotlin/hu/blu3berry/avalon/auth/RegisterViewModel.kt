@@ -23,6 +23,7 @@ sealed interface RegisterAction {
     data class PasswordChanged(val value: String) : RegisterAction
     data class EmailChanged(val value: String) : RegisterAction
     data object Submit : RegisterAction
+    data object DismissError : RegisterAction
 }
 
 sealed interface RegisterEvent {
@@ -42,6 +43,7 @@ class RegisterViewModel(
             is RegisterAction.PasswordChanged -> updateState { copy(password = action.value, error = null) }
             is RegisterAction.EmailChanged -> updateState { copy(email = action.value, error = null) }
             RegisterAction.Submit -> submit()
+            RegisterAction.DismissError -> updateState { copy(error = null) }
         }
     }
 

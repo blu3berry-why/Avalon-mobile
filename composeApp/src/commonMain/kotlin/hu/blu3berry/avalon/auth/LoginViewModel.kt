@@ -23,6 +23,7 @@ sealed interface LoginAction {
     data class UsernameChanged(val value: String) : LoginAction
     data class PasswordChanged(val value: String) : LoginAction
     data object Submit : LoginAction
+    data object DismissError : LoginAction
 }
 
 sealed interface LoginEvent {
@@ -39,6 +40,7 @@ class LoginViewModel(
             is LoginAction.UsernameChanged -> updateState { copy(username = action.value, error = null) }
             is LoginAction.PasswordChanged -> updateState { copy(password = action.value, error = null) }
             LoginAction.Submit -> submit()
+            LoginAction.DismissError -> updateState { copy(error = null) }
         }
     }
 

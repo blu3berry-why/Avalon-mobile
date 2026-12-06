@@ -108,4 +108,49 @@ class LobbyViewModelTest {
         dispatcher.scheduler.advanceTimeBy(1)
         assertEquals(edited, lobbyRepository.updatedSettings)
     }
+
+    @Test
+    fun `players are loading until the first list arrives`() = lobbyTest { vm ->
+        lobbyRepository.playerNamesResults.add(Result.Failure(DataError.Network.NO_INTERNET))
+        assertEquals(false, vm.state.value.playersLoaded)
+        dispatcher.scheduler.advanceTimeBy(1)
+        assertEquals(false, vm.state.value.playersLoaded)
+
+        dispatcher.scheduler.advanceTimeBy(2100)
+        assertEquals(true, vm.state.value.playersLoaded)
+    }
+
+    @Test
+    fun `failed settings fetch surfaces a retryable error, retry loads them`() = lobbyTest { vm ->
+        lobbyRepository.settingsResult = Result.Failure(DataError.Network.NO_INTERNET)
+        dispatcher.scheduler.advanceTimeBy(1)
+        assertEquals(DataError.Network.NO_INTERNET, vm.state.value.error)
+        assertEquals(true, vm.state.value.canRetry)
+        assertEquals(null, vm.state.value.settings)
+
+        lobbyRepository.settingsResult = Result.Success(defaultSettings)
+        vm.onAction(LobbyAction.DismissError)
+        assertEquals(null, vm.state.value.error)
+        vm.onAction(LobbyAction.Retry)
+        dispatcher.scheduler.advanceTimeBy(1)
+        assertEquals(defaultSettings, vm.state.value.settings)
+        assertEquals(false, vm.state.value.canRetry)
+        assertEquals(2, lobbyRepository.settingsCalls)
+    }
+
+    @Test
+    fun `settings 401 is not surfaced and not retryable`() = lobbyTest { vm ->
+        lobbyRepository.settingsResult = Result.Failure(DataError.Network.UNAUTHORIZED)
+        dispatcher.scheduler.advanceTimeBy(1)
+        assertEquals(null, vm.state.value.error)
+        assertEquals(false, vm.state.value.canRetry)
+    }
+
+    @Test
+    fun `retry does nothing once settings loaded`() = lobbyTest { vm ->
+        dispatcher.scheduler.advanceTimeBy(1)
+        vm.onAction(LobbyAction.Retry)
+        dispatcher.scheduler.advanceTimeBy(1)
+        assertEquals(1, lobbyRepository.settingsCalls)
+    }
 }

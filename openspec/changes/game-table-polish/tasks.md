@@ -12,11 +12,11 @@
 
 ## 3. Error / loading behaviour in ViewModels
 
-- [ ] 3.1 Home: `DismissError` + `Retry` re-running the failed create/join, `canRetry` in state; verify new `HomeViewModelTest` cases pass
-- [ ] 3.2 Lobby: `DismissError` + `Retry` re-fetching settings when they failed to load, loading flag until the first player list; verify new `LobbyViewModelTest` cases pass
-- [ ] 3.3 Profile: clear `isLoading` when no username is stored; `DismissError` + `Retry` re-running the initial load; verify new `ProfileViewModelTest` cases pass
-- [ ] 3.4 Login, Register, Game: `DismissError` clears the error; verify new test cases pass
-- [ ] 3.5 Start-up: `resolveStartDestination` (Home / Login / Login-on-throw); verify `StartDestinationTest` passes
+- [x] 3.1 Home: `DismissError` + `Retry` re-running the failed create/join, `canRetry` in state; verify new `HomeViewModelTest` cases pass
+- [x] 3.2 Lobby: `DismissError` + `Retry` re-fetching settings when they failed to load, loading flag until the first player list; verify new `LobbyViewModelTest` cases pass
+- [x] 3.3 Profile: clear `isLoading` when no username is stored; `DismissError` + `Retry` re-running the initial load; verify new `ProfileViewModelTest` cases pass
+- [x] 3.4 Login, Register, Game: `DismissError` clears the error; verify new test cases pass
+- [x] 3.5 Start-up: `resolveStartDestination` (Home / Login / Login-on-throw); verify `StartDestinationTest` passes
 
 ## 4. Screens on the design system
 

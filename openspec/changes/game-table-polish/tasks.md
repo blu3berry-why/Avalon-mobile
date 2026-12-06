@@ -20,9 +20,9 @@
 
 ## 4. Screens on the design system
 
-- [ ] 4.1 Rebuild Login and Register screens on atoms/molecules with snackbar errors; verify `:composeApp:compileKotlinDesktop`
-- [ ] 4.2 Rebuild Home, Lobby and Profile screens with snackbar errors + Retry, lobby loading state; verify `:composeApp:compileKotlinDesktop`
-- [ ] 4.3 Rebuild Game screen (role colour via `good`/`evil` tokens) and `App()` with `FullScreenLoading` during the session check; verify `:composeApp:compileKotlinDesktop`
+- [x] 4.1 Rebuild Login and Register screens on atoms/molecules with snackbar errors; verify `:composeApp:compileKotlinDesktop`
+- [x] 4.2 Rebuild Home, Lobby and Profile screens with snackbar errors + Retry, lobby loading state; verify `:composeApp:compileKotlinDesktop`
+- [x] 4.3 Rebuild Game screen (role colour via `good`/`evil` tokens) and `App()` with `FullScreenLoading` during the session check; verify `:composeApp:compileKotlinDesktop`
 
 ## 5. Enforcement and docs
 

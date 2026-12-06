@@ -20,7 +20,7 @@ Gate: `export LC_ALL=C.UTF-8; ./gradlew :core:domain:desktopTest :core:data:desk
 
 ## 4. Game screen
 
-- [ ] 4.1 Rebuild the assassin section (candidate rows, "Name as Merlin" confirm, "The assassin is choosing…" for others), the end section (winner, how decided, own role revealed, players, Play again, Back to home) and the role section (`Role.displayName`, Arnold first-king hint) from existing atoms/molecules; verify `:composeApp:desktopTest` including `DesignSystemConventionsTest`
+- [x] 4.1 Rebuild the assassin section (candidate rows, "Name as Merlin" confirm, "The assassin is choosing…" for others), the end section (winner, how decided, own role revealed, players, Play again, Back to home) and the role section (`Role.displayName`, Arnold first-king hint) from existing atoms/molecules; verify `:composeApp:desktopTest` including `DesignSystemConventionsTest`
 
 ## 5. Integration
 

@@ -20,6 +20,7 @@ kotlin {
             dependencies {
                 implementation(projects.core.domain)
                 implementation(projects.core.data)
+                implementation(projects.core.designsystem.molecules)
 
                 implementation(libs.bundles.koin.compose.common)
                 implementation(libs.kotlinx.serialization.json)

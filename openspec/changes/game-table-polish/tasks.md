@@ -2,13 +2,13 @@
 
 ## 1. Design-system foundation (tokens)
 
-- [ ] 1.1 Create `:core:designsystem:foundation` (cmp.library) and register it in `settings.gradle.kts`; verify `:core:designsystem:foundation:compileKotlinDesktop` succeeds
-- [ ] 1.2 Add tokens: `Color.kt`, `Type.kt`, `Spacing.kt`, `Shape.kt`, `Sizes.kt`, `ExtendedColors` (good/evil), and move `AvalonTheme` from `composeApp/theme` into foundation; verify `:composeApp:compileKotlinDesktop` succeeds with `App()` using the moved theme
+- [x] 1.1 Create `:core:designsystem:foundation` (cmp.library) and register it in `settings.gradle.kts`; verify `:core:designsystem:foundation:compileKotlinDesktop` succeeds
+- [x] 1.2 Add tokens: `Color.kt`, `Type.kt`, `Spacing.kt`, `Shape.kt`, `Sizes.kt`, `ExtendedColors` (good/evil), and move `AvalonTheme` from `composeApp/theme` into foundation; verify `:composeApp:compileKotlinDesktop` succeeds with `App()` using the moved theme
 
 ## 2. Atoms and molecules
 
-- [ ] 2.1 Create `:core:designsystem:atoms` depending only on foundation: `AvalonButton` (with loading), `AvalonOutlinedButton`, `AvalonTextButton` (destructive variant), `AvalonTextField` (password variant), `AvalonSwitch`, `AvalonCheckbox`, `AvalonProgress`, `AvalonDivider`; verify the module compiles for desktop
-- [ ] 2.2 Create `:core:designsystem:molecules` depending on atoms + foundation: `AvalonScreenScaffold` (snackbar error with dismiss + optional retry), `FullScreenLoading`, `ScreenContent` (padded, centred, optionally scrolling column), `LabeledSwitchRow`, `LabeledCheckboxRow`, `ConfirmDialog`; verify the module compiles for desktop
+- [x] 2.1 Create `:core:designsystem:atoms` depending only on foundation: `AvalonButton` (with loading), `AvalonOutlinedButton`, `AvalonTextButton` (destructive variant), `AvalonTextField` (password variant), `AvalonSwitch`, `AvalonCheckbox`, `AvalonProgress`, `AvalonDivider`; verify the module compiles for desktop
+- [x] 2.2 Create `:core:designsystem:molecules` depending on atoms + foundation: `AvalonScreenScaffold` (snackbar error with dismiss + optional retry), `FullScreenLoading`, `ScreenContent` (padded, centred, optionally scrolling column), `LabeledSwitchRow`, `LabeledCheckboxRow`, `ConfirmDialog`; verify the module compiles for desktop
 
 ## 3. Error / loading behaviour in ViewModels
 

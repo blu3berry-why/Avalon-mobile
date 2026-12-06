@@ -24,7 +24,7 @@ import hu.blu3berry.avalon.game.GameScreen
 import hu.blu3berry.avalon.home.HomeScreen
 import hu.blu3berry.avalon.lobby.LobbyScreen
 import hu.blu3berry.avalon.profile.ProfileScreen
-import hu.blu3berry.avalon.theme.AvalonTheme
+import hu.blu3berry.avalon.designsystem.foundation.theme.AvalonTheme
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject

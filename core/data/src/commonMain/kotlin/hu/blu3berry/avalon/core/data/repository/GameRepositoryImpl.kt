@@ -2,7 +2,7 @@ package hu.blu3berry.avalon.core.data.repository
 
 import hu.blu3berry.avalon.core.data.generated.game.api.GameControllerApi
 import hu.blu3berry.avalon.core.data.generated.game.models.AssassinGuess
-import hu.blu3berry.avalon.core.data.generated.game.models.SingleVote
+import hu.blu3berry.avalon.core.data.generated.game.models.VoteRequest
 import hu.blu3berry.avalon.core.data.generated.game.models.generated.*
 import hu.blu3berry.avalon.core.data.network.toResult
 import hu.blu3berry.avalon.core.domain.model.Character
@@ -61,6 +61,9 @@ class GameRepositoryImpl(
         GameControllerApi.getCharacter(lobbyCode = lobbyCode)
             .toResult(sessionManager) { dto -> dto.toDomain() }
 
+    // Votes: servers with fix-assassin-endgame take the voter from the identity header and ignore
+    // `username`; the deployed server predates it and still requires the field. Drop it once the
+    // new backend is live.
     override suspend fun voteOnTeam(
         lobbyCode: String,
         username: String,
@@ -68,7 +71,7 @@ class GameRepositoryImpl(
     ): EmptyResult<DataError.Network> =
         GameControllerApi.vote(
             lobbyCode = lobbyCode,
-            body = SingleVote(username = username, uservote = approve),
+            body = VoteRequest(uservote = approve, username = username),
         )
             .toResult(sessionManager)
             .asEmptyDataResult()
@@ -80,7 +83,7 @@ class GameRepositoryImpl(
     ): EmptyResult<DataError.Network> =
         GameControllerApi.adventure(
             lobbyCode = lobbyCode,
-            body = SingleVote(username = username, uservote = succeed),
+            body = VoteRequest(uservote = succeed, username = username),
         )
             .toResult(sessionManager)
             .asEmptyDataResult()

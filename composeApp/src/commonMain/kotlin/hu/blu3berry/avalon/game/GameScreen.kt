@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import hu.blu3berry.avalon.core.domain.model.Role
 import hu.blu3berry.avalon.core.domain.model.Score
 import hu.blu3berry.avalon.core.domain.model.Winner
 import hu.blu3berry.avalon.designsystem.atoms.AvalonButton
@@ -40,7 +41,10 @@ fun GameScreen(
             Text("Round ${state.info?.currentRound ?: "–"}", style = MaterialTheme.typography.titleMedium)
             state.info?.let { ScoreRow(it.scores) }
 
-            RoleSection(state, onToggle = { viewModel.onAction(GameAction.ToggleRoleVisible) })
+            // The end screen reveals the role itself; no toggle there.
+            if (state.phase != GamePhase.OUTCOME) {
+                RoleSection(state, onToggle = { viewModel.onAction(GameAction.ToggleRoleVisible) })
+            }
 
             when (state.phase) {
                 GamePhase.LOADING -> AvalonProgress()
@@ -48,7 +52,7 @@ fun GameScreen(
                 GamePhase.TEAM_VOTE -> TeamVote(state, viewModel::onAction)
                 GamePhase.ADVENTURE_VOTE -> AdventureVote(state, viewModel::onAction)
                 GamePhase.ASSASSIN_GUESS -> AssassinGuess(state, viewModel::onAction)
-                GamePhase.OUTCOME -> Outcome(state, onExit)
+                GamePhase.OUTCOME -> Outcome(state, viewModel::onAction, onExit)
             }
         }
     }
@@ -74,19 +78,25 @@ private fun RoleSection(state: GameState, onToggle: () -> Unit) {
     val character = state.character ?: return
     AvalonTextButton(text = if (state.roleVisible) "Hide role" else "Show role", onClick = onToggle)
     if (state.roleVisible) {
-        Text(
-            character.role.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() },
-            style = MaterialTheme.typography.headlineSmall,
-            color = if (character.role.isEvil) {
-                MaterialTheme.colorScheme.extended.evil
-            } else {
-                MaterialTheme.colorScheme.extended.good
-            },
-        )
+        RoleName(character.role)
+        character.role.abilityHint?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
         if (character.sees.isNotEmpty()) {
             Text("You see: ${character.sees.joinToString()}", style = MaterialTheme.typography.bodyMedium)
         }
     }
+}
+
+@Composable
+private fun RoleName(role: Role) {
+    Text(
+        role.displayName,
+        style = MaterialTheme.typography.headlineSmall,
+        color = if (role.isEvil) {
+            MaterialTheme.colorScheme.extended.evil
+        } else {
+            MaterialTheme.colorScheme.extended.good
+        },
+    )
 }
 
 @Composable
@@ -161,30 +171,34 @@ private fun AdventureVote(state: GameState, onAction: (GameAction) -> Unit) {
 
 @Composable
 private fun AssassinGuess(state: GameState, onAction: (GameAction) -> Unit) {
-    val info = state.info ?: return
+    Text("Good completed three quests.", style = MaterialTheme.typography.titleMedium)
     if (!state.isAssassin) {
-        Text("Good found the Grail… but the assassin aims for Merlin.", style = MaterialTheme.typography.titleMedium)
+        Text("The assassin is choosing…", style = MaterialTheme.typography.bodyLarge)
         return
     }
     if (state.merlinGuessCast) {
-        Text("Guess made…", style = MaterialTheme.typography.bodyMedium)
+        Text("Guess sent — waiting for the result…", style = MaterialTheme.typography.bodyMedium)
         return
     }
-    Text("Who is Merlin?", style = MaterialTheme.typography.titleMedium)
-    val candidates = state.character?.let { c -> info.players - c.sees.toSet() - setOfNotNull(state.username) }
-        ?: info.players
-    candidates.forEach { player ->
-        AvalonOutlinedButton(
-            text = player,
-            onClick = { onAction(GameAction.GuessMerlin(player)) },
+    Text("You are the assassin. Who is Merlin?", style = MaterialTheme.typography.bodyLarge)
+    state.guessCandidates.forEach { player ->
+        LabeledCheckboxRow(
+            label = player,
+            checked = player == state.guessTarget,
+            onCheckedChange = { onAction(GameAction.SelectGuessTarget(player)) },
             enabled = !state.isSubmitting,
-            modifier = Modifier.contentWidth(),
         )
     }
+    AvalonButton(
+        text = state.guessTarget?.let { "Name $it as Merlin" } ?: "Pick a player",
+        onClick = { onAction(GameAction.ConfirmGuess) },
+        enabled = state.guessTarget != null && !state.isSubmitting,
+        modifier = Modifier.contentWidth(),
+    )
 }
 
 @Composable
-private fun Outcome(state: GameState, onExit: () -> Unit) {
+private fun Outcome(state: GameState, onAction: (GameAction) -> Unit, onExit: () -> Unit) {
     val info = state.info ?: return
     Text(
         when (info.winner) {
@@ -194,7 +208,29 @@ private fun Outcome(state: GameState, onExit: () -> Unit) {
         },
         style = MaterialTheme.typography.headlineMedium,
     )
-    AvalonButton(text = "Back to home", onClick = onExit, modifier = Modifier.contentWidth())
+    state.endReason?.let { reason ->
+        Text(
+            when (reason) {
+                EndReason.ASSASSIN_FOUND_MERLIN -> "The assassin found Merlin."
+                EndReason.ASSASSIN_MISSED -> "The assassin missed Merlin."
+                EndReason.QUESTS -> "Decided on the quests."
+            },
+            style = MaterialTheme.typography.titleMedium,
+        )
+    }
+    state.character?.let { character ->
+        Text("You were", style = MaterialTheme.typography.bodyMedium)
+        RoleName(character.role)
+    }
+    Text("Players", style = MaterialTheme.typography.titleMedium)
+    info.players.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+    AvalonButton(
+        text = "Play again",
+        onClick = { onAction(GameAction.PlayAgain) },
+        enabled = !state.isSubmitting,
+        modifier = Modifier.contentWidth(),
+    )
+    AvalonOutlinedButton(text = "Back to home", onClick = onExit, modifier = Modifier.contentWidth())
 }
 
 @Composable

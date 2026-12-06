@@ -72,7 +72,11 @@ class FakeLobbyRepository : LobbyRepository {
         return joinResult
     }
     override suspend fun leave(lobbyCode: String) = leaveResult
-    override suspend fun start(lobbyCode: String) = startResult
+    val startedCodes = mutableListOf<String>()
+    override suspend fun start(lobbyCode: String): EmptyResult<DataError.Network> {
+        startedCodes += lobbyCode
+        return startResult
+    }
 
     override suspend fun getSettings(lobbyCode: String): Result<LobbySettings, DataError.Network> {
         settingsCalls++
@@ -104,6 +108,8 @@ class FakeGameRepository : GameRepository {
     var voteOnTeamArgs: Pair<String, Boolean>? = null
     var voteOnAdventureArgs: Pair<String, Boolean>? = null
     var merlinGuess: String? = null
+    var guessCalls = 0
+    var guessResult: EmptyResult<DataError.Network> = Result.Success(Unit)
 
     override fun observeGameInfo(lobbyCode: String): Flow<Result<GameInfo, DataError.Network>> = infoFlow
 
@@ -129,6 +135,7 @@ class FakeGameRepository : GameRepository {
 
     override suspend fun guessMerlin(lobbyCode: String, username: String): EmptyResult<DataError.Network> {
         merlinGuess = username
-        return Result.Success(Unit)
+        guessCalls++
+        return guessResult
     }
 }

@@ -388,7 +388,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/SingleVote"
+                "$ref" : "#/components/schemas/VoteRequest"
               }
             }
           },
@@ -559,7 +559,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/SingleVote"
+                "$ref" : "#/components/schemas/VoteRequest"
               }
             }
           },
@@ -851,8 +851,9 @@
           }
         }
       },
-      "SingleVote" : {
-        "required" : [ "username", "uservote" ],
+      "VoteRequest" : {
+        "required" : [ "uservote" ],
+        "description" : "Body of the team and quest votes. The server takes the voter from the identity header; `username` is accepted for older servers and ignored.",
         "type" : "object",
         "properties" : {
           "username" : {

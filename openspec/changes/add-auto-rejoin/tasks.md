@@ -5,13 +5,13 @@ Gate: `export LC_ALL=C.UTF-8; ./gradlew :core:domain:desktopTest :core:data:desk
 
 ## 1. Domain contract
 
-- [ ] 1.1 Add `RejoinTarget` (`Lobby(code)` / `Game(code)`) and the `RejoinRepository` interface (`remember`, `forget`, `findRejoinTarget`) to `:core:domain`; verify `:core:domain:desktopTest` compiles and passes
+- [x] 1.1 Add `RejoinTarget` (`Lobby(code)` / `Game(code)`) and the `RejoinRepository` interface (`remember`, `forget`, `findRejoinTarget`) to `:core:domain`; verify `:core:domain:desktopTest` compiles and passes
 
 ## 2. Data layer
 
-- [ ] 2.1 Add `ActiveLobbyStorage` (interface + `Settings`-backed implementation storing code and username) and bind one shared `Settings` in Koin for it and `TokenStorage`; verify a desktop `Preferences`-node test for save / read back / replace / clear
-- [ ] 2.2 Implement `RejoinRepositoryImpl` per design D4 and bind it in Koin; verify `RejoinRepositoryImplTest`: stored + not started → Lobby, stored + running → Game, stored + finished → cleared, stored + not found → cleared, player not listed → cleared, other username → cleared without a request, no internet → kept, nothing stored → null without a request, remember binds the current username
-- [ ] 2.3 Make `AuthRepositoryImpl.logout` clear the active lobby; verify the `AuthRepositoryImplTest` logout case asserts the stored lobby is gone
+- [x] 2.1 Add `ActiveLobbyStorage` (interface + `Settings`-backed implementation storing code and username) and bind one shared `Settings` in Koin for it and `TokenStorage`; verify a desktop `Preferences`-node test for save / read back / replace / clear
+- [x] 2.2 Implement `RejoinRepositoryImpl` per design D4 and bind it in Koin; verify `RejoinRepositoryImplTest`: stored + not started → Lobby, stored + running → Game, stored + finished → cleared, stored + not found → cleared, player not listed → cleared, other username → cleared without a request, no internet → kept, nothing stored → null without a request, remember binds the current username
+- [x] 2.3 Make `AuthRepositoryImpl.logout` clear the active lobby; verify the `AuthRepositoryImplTest` logout case asserts the stored lobby is gone
 
 ## 3. App wiring
 

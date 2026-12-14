@@ -4,6 +4,8 @@ import app.cash.turbine.test
 import hu.blu3berry.avalon.core.data.network.respondJson
 import hu.blu3berry.avalon.core.data.network.useAuthApiEngine
 import hu.blu3berry.avalon.core.data.session.SessionManagerImpl
+import hu.blu3berry.avalon.core.data.storage.ActiveLobby
+import hu.blu3berry.avalon.core.data.storage.InMemoryActiveLobbyStorage
 import hu.blu3berry.avalon.core.data.storage.InMemoryTokenStorage
 import hu.blu3berry.avalon.core.domain.result.DataError
 import hu.blu3berry.avalon.core.domain.result.Result
@@ -24,7 +26,8 @@ class AuthRepositoryImplTest {
 
     private val tokenStorage = InMemoryTokenStorage()
     private val sessionManager = SessionManagerImpl()
-    private val repository = AuthRepositoryImpl(tokenStorage, sessionManager)
+    private val activeLobbyStorage = InMemoryActiveLobbyStorage()
+    private val repository = AuthRepositoryImpl(tokenStorage, activeLobbyStorage, sessionManager)
 
     @Test
     fun `login persists both the token and the username`() = runTest {
@@ -73,6 +76,7 @@ class AuthRepositoryImplTest {
     fun `logout clears storage and emits LogoutRequired`() = runTest {
         tokenStorage.saveToken("jwt-123")
         tokenStorage.saveUsername("arthur")
+        activeLobbyStorage.save(ActiveLobby(lobbyCode = "ABCD", username = "arthur"))
 
         sessionManager.events.test {
             repository.logout()
@@ -82,5 +86,7 @@ class AuthRepositoryImplTest {
 
         assertNull(tokenStorage.getToken())
         assertNull(tokenStorage.getUsername())
+        // A logged-out device must not rejoin the old lobby on next start.
+        assertNull(activeLobbyStorage.get())
     }
 }

@@ -8,9 +8,12 @@ import hu.blu3berry.avalon.core.data.network.createHttpClient
 import hu.blu3berry.avalon.core.data.repository.AuthRepositoryImpl
 import hu.blu3berry.avalon.core.data.repository.GameRepositoryImpl
 import hu.blu3berry.avalon.core.data.repository.LobbyRepositoryImpl
+import hu.blu3berry.avalon.core.data.repository.RejoinRepositoryImpl
 import hu.blu3berry.avalon.core.data.repository.UserRepositoryImpl
 import hu.blu3berry.avalon.core.data.session.SessionManagerImpl
+import hu.blu3berry.avalon.core.data.storage.ActiveLobbyStorage
 import hu.blu3berry.avalon.core.data.storage.SecureSettingsFactory
+import hu.blu3berry.avalon.core.data.storage.SettingsActiveLobbyStorage
 import hu.blu3berry.avalon.core.data.storage.SecureSettingsTokenStorage
 import hu.blu3berry.avalon.core.data.storage.TokenStorage
 import hu.blu3berry.avalon.core.data.stream.GameStateSource
@@ -18,8 +21,10 @@ import hu.blu3berry.avalon.core.data.stream.KtorGameStateSource
 import hu.blu3berry.avalon.core.domain.repository.AuthRepository
 import hu.blu3berry.avalon.core.domain.repository.GameRepository
 import hu.blu3berry.avalon.core.domain.repository.LobbyRepository
+import hu.blu3berry.avalon.core.domain.repository.RejoinRepository
 import hu.blu3berry.avalon.core.domain.repository.UserRepository
 import hu.blu3berry.avalon.core.domain.session.SessionManager
+import com.russhwolf.settings.Settings
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.http.Url
@@ -37,7 +42,10 @@ expect val platformCoreDataModule: Module
 val coreDataModule: Module = module {
     includes(platformCoreDataModule)
 
-    single<TokenStorage> { SecureSettingsTokenStorage(get<SecureSettingsFactory>().create()) }
+    // One encrypted store shared by the token and the rejoin memory, each under its own keys.
+    single<Settings> { get<SecureSettingsFactory>().create() }
+    single<TokenStorage> { SecureSettingsTokenStorage(get()) }
+    single<ActiveLobbyStorage> { SettingsActiveLobbyStorage(get()) }
     single<SessionManager> { SessionManagerImpl() }
 
     // The kmpgen `Api` objects are process-wide singletons that build their own client, so
@@ -54,7 +62,9 @@ val coreDataModule: Module = module {
         ).also { it.configure() }
     }
 
-    single<AuthRepository> { AuthRepositoryImpl(tokenStorage = get(), sessionManager = get()) }
+    single<AuthRepository> {
+        AuthRepositoryImpl(tokenStorage = get(), activeLobbyStorage = get(), sessionManager = get())
+    }
     single<UserRepository> { UserRepositoryImpl(sessionManager = get()) }
     single<LobbyRepository> { LobbyRepositoryImpl(sessionManager = get()) }
     // The game-state stream (board #39) gets its own client: the kmpgen `Api` client cannot
@@ -66,6 +76,9 @@ val coreDataModule: Module = module {
         )
     }
     single<GameRepository> { GameRepositoryImpl(sessionManager = get(), gameStateSource = get()) }
+    single<RejoinRepository> {
+        RejoinRepositoryImpl(storage = get(), tokenStorage = get(), gameRepository = get())
+    }
 }
 
 /**

@@ -39,7 +39,9 @@ cross-pod fan-out (server-side concern).
    re-fetch and fallback; the source owns only the wire. Tests fake the source.
    *Alternative:* fake SSE bytes through `MockEngine` in every repository test — couples the
    reconnect tests to Ktor's SSE parser and makes "connection fails N times" awkward. One
-   source-level test covers the real Ktor path instead.
+   source-level desktop test covers the real Ktor path instead: OkHttp against a local JDK
+   `HttpServer`, because `MockEngine` lacks `SSECapability` and SSE-capable engines build the
+   session object themselves.
 
 2. **Ktor client SSE (`io.ktor.client.plugins.sse`), on a dedicated `HttpClient`.** It ships in
    `ktor-client-core` 3.4.1, works on OkHttp (Android, desktop) and Darwin (iOS). The client is

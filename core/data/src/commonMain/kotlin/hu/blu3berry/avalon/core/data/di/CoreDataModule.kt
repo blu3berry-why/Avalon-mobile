@@ -3,6 +3,7 @@ package hu.blu3berry.avalon.core.data.di
 // BuildKonfig's package comes from the module path via `Project.pathToPackageName()`.
 import hu.blu3berry.avalon_core_data.BuildKonfig
 import hu.blu3berry.avalon.core.data.network.AvalonJson
+import hu.blu3berry.avalon.core.data.network.createGameStateStreamClient
 import hu.blu3berry.avalon.core.data.network.createHttpClient
 import hu.blu3berry.avalon.core.data.repository.AuthRepositoryImpl
 import hu.blu3berry.avalon.core.data.repository.GameRepositoryImpl
@@ -12,6 +13,8 @@ import hu.blu3berry.avalon.core.data.session.SessionManagerImpl
 import hu.blu3berry.avalon.core.data.storage.SecureSettingsFactory
 import hu.blu3berry.avalon.core.data.storage.SecureSettingsTokenStorage
 import hu.blu3berry.avalon.core.data.storage.TokenStorage
+import hu.blu3berry.avalon.core.data.stream.GameStateSource
+import hu.blu3berry.avalon.core.data.stream.KtorGameStateSource
 import hu.blu3berry.avalon.core.domain.repository.AuthRepository
 import hu.blu3berry.avalon.core.domain.repository.GameRepository
 import hu.blu3berry.avalon.core.domain.repository.LobbyRepository
@@ -54,7 +57,15 @@ val coreDataModule: Module = module {
     single<AuthRepository> { AuthRepositoryImpl(tokenStorage = get(), sessionManager = get()) }
     single<UserRepository> { UserRepositoryImpl(sessionManager = get()) }
     single<LobbyRepository> { LobbyRepositoryImpl(sessionManager = get()) }
-    single<GameRepository> { GameRepositoryImpl(sessionManager = get()) }
+    // The game-state stream (board #39) gets its own client: the kmpgen `Api` client cannot
+    // stream. Same engine and token storage, so it authenticates exactly like the GET.
+    single<GameStateSource> {
+        KtorGameStateSource(
+            client = createGameStateStreamClient(engine = get(), tokenStorage = get()),
+            baseUrl = Url(BuildKonfig.GAME_BASE_URL),
+        )
+    }
+    single<GameRepository> { GameRepositoryImpl(sessionManager = get(), gameStateSource = get()) }
 }
 
 /**

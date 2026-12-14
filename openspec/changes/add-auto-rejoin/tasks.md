@@ -21,8 +21,8 @@ Gate: `export LC_ALL=C.UTF-8; ./gradlew :core:domain:desktopTest :core:data:desk
 
 ## 4. Integration
 
-- [ ] 4.1 Run the gate with the test tasks actually executed (not UP-TO-DATE / FROM-CACHE); verify `BUILD SUCCESSFUL` and the new test cases in `build/test-results`
-- [ ] 4.2 Run `openspec validate add-auto-rejoin` and confirm it passes
+- [x] 4.1 Run the gate with the test tasks actually executed (not UP-TO-DATE / FROM-CACHE); verify `BUILD SUCCESSFUL` and the new test cases in `build/test-results`
+- [x] 4.2 Run `openspec validate add-auto-rejoin` and confirm it passes
 
 ## Workflow follow-up
 

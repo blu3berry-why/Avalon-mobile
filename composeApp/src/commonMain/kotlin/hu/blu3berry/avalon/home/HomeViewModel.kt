@@ -2,6 +2,7 @@ package hu.blu3berry.avalon.home
 
 import androidx.lifecycle.viewModelScope
 import hu.blu3berry.avalon.core.domain.repository.LobbyRepository
+import hu.blu3berry.avalon.core.domain.repository.RejoinRepository
 import hu.blu3berry.avalon.core.domain.result.DataError
 import hu.blu3berry.avalon.core.domain.result.onFailure
 import hu.blu3berry.avalon.core.domain.result.onSuccess
@@ -37,8 +38,13 @@ sealed interface HomeEvent {
     data class EnterLobby(val lobbyCode: String) : HomeEvent
 }
 
+/**
+ * Home is the only way into a lobby, so it is where the lobby code is remembered for rejoin after
+ * the app is reopened (board decision #34).
+ */
 class HomeViewModel(
     private val lobbyRepository: LobbyRepository,
+    private val rejoinRepository: RejoinRepository,
 ) : MviViewModel<HomeState, HomeAction, HomeEvent>(HomeState()) {
 
     override fun onAction(action: HomeAction) {
@@ -67,6 +73,7 @@ class HomeViewModel(
         viewModelScope.launch {
             lobbyRepository.create()
                 .onSuccess { code ->
+                    rejoinRepository.remember(code)
                     updateState { copy(isLoading = false) }
                     sendEvent(HomeEvent.EnterLobby(code))
                 }
@@ -82,6 +89,7 @@ class HomeViewModel(
         viewModelScope.launch {
             lobbyRepository.join(code)
                 .onSuccess {
+                    rejoinRepository.remember(code)
                     updateState { copy(isLoading = false) }
                     sendEvent(HomeEvent.EnterLobby(code))
                 }

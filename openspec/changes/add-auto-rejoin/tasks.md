@@ -15,9 +15,9 @@ Gate: `export LC_ALL=C.UTF-8; ./gradlew :core:domain:desktopTest :core:data:desk
 
 ## 3. App wiring
 
-- [ ] 3.1 Extend `resolveStartDestination` with the rejoin step under a 5 s timeout (design D5) and a `Rejoin(target)` destination; verify `StartDestinationTest`: stored + running → navigates into the game / lobby, nothing stored → Home, check timing out → Home, check throwing → Home, logged out → Login without a rejoin check
-- [ ] 3.2 `HomeViewModel` remembers the code after a successful create / join (not on failure); verify `HomeViewModelTest` cases for create, join and failed join
-- [ ] 3.3 `App.kt`: one-shot navigation into the rejoin target over Home (guarded by `rememberSaveable`), `forget()` on lobby leave and game exit; Koin wiring for `HomeViewModel`; verify `:composeApp:desktopTest` (including `DesignSystemConventionsTest`) and `:androidApp:assembleDebug`
+- [x] 3.1 Extend `resolveStartDestination` with the rejoin step under a 5 s timeout (design D5) and a `Rejoin(target)` destination; verify `StartDestinationTest`: stored + running → navigates into the game / lobby, nothing stored → Home, check timing out → Home, check throwing → Home, logged out → Login without a rejoin check
+- [x] 3.2 `HomeViewModel` remembers the code after a successful create / join (not on failure); verify `HomeViewModelTest` cases for create, join and failed join
+- [x] 3.3 `App.kt`: one-shot navigation into the rejoin target over Home (guarded by `rememberSaveable`), `forget()` on lobby leave and game exit; Koin wiring for `HomeViewModel`; verify `:composeApp:desktopTest` (including `DesignSystemConventionsTest`) and `:androidApp:assembleDebug`
 
 ## 4. Integration
 

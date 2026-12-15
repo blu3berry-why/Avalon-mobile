@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import hu.blu3berry.avalon.core.data.network.jsonEngine
 import hu.blu3berry.avalon.core.data.network.useGameApiEngine
 import hu.blu3berry.avalon.core.data.session.SessionManagerImpl
+import hu.blu3berry.avalon.core.data.stream.GameStateSource
 import hu.blu3berry.avalon.core.domain.model.Character
 import hu.blu3berry.avalon.core.domain.model.GameInfo
 import hu.blu3berry.avalon.core.domain.model.Role
@@ -30,6 +31,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
+
+/** For tests that never subscribe to the stream: fails loudly if they do. */
+private val NoStream = GameStateSource { error("this test must not open the game-state stream") }
 
 /**
  * Exercises the repository through a mocked transport rather than a mocked data source, so the
@@ -59,7 +63,7 @@ class GameRepositoryImplTest {
         val sessionManager = SessionManagerImpl()
         useGameApiEngine(jsonEngine(infoJson("GOOD")))
 
-        val result = GameRepositoryImpl(sessionManager).getGameInfo("ABCD")
+        val result = GameRepositoryImpl(sessionManager, NoStream).getGameInfo("ABCD")
 
         val info = assertIs<Result.Success<GameInfo, DataError.Network>>(result).data
         assertEquals(Winner.GOOD, info.winner)
@@ -67,12 +71,12 @@ class GameRepositoryImplTest {
     }
 
     @Test
-    fun `observeGameInfo keeps polling and only re-emits on change`() = runTest {
+    fun `with the stream switched off observeGameInfo polls and only re-emits on change`() = runTest {
         val sessionManager = SessionManagerImpl()
         // First poll NOT_DECIDED, every later poll GOOD: three ticks, two distinct emissions.
         useGameApiEngine(jsonEngine(infoJson("NOT_DECIDED"), infoJson("GOOD")))
 
-        val repository = GameRepositoryImpl(sessionManager, pollInterval = 10.milliseconds)
+        val repository = GameRepositoryImpl(sessionManager, NoStream, useStream = false, pollInterval = 10.milliseconds)
 
         repository.observeGameInfo("ABCD").test {
             val first = assertIs<Result.Success<GameInfo, DataError.Network>>(awaitItem()).data
@@ -102,7 +106,7 @@ class GameRepositoryImplTest {
         }
         useGameApiEngine(engine)
 
-        val repository = GameRepositoryImpl(sessionManager, pollInterval = 10.milliseconds)
+        val repository = GameRepositoryImpl(sessionManager, NoStream, useStream = false, pollInterval = 10.milliseconds)
 
         repository.observeGameInfo("ABCD").test {
             assertEquals(
@@ -125,7 +129,7 @@ class GameRepositoryImplTest {
             },
         )
 
-        val repository = GameRepositoryImpl(sessionManager, pollInterval = 10.milliseconds)
+        val repository = GameRepositoryImpl(sessionManager, NoStream, useStream = false, pollInterval = 10.milliseconds)
 
         repository.observeGameInfo("ABCD").test {
             assertEquals(
@@ -157,7 +161,7 @@ class GameRepositoryImplTest {
         val recorder = RecordingEngine()
         useGameApiEngine(recorder.engine)
 
-        val result = GameRepositoryImpl(SessionManagerImpl()).voteOnTeam("ABCD", "arthur", approve = true)
+        val result = GameRepositoryImpl(SessionManagerImpl(), NoStream).voteOnTeam("ABCD", "arthur", approve = true)
 
         assertIs<Result.Success<Unit, DataError.Network>>(result)
         val (path, body) = recorder.requests.single()
@@ -171,7 +175,7 @@ class GameRepositoryImplTest {
         val recorder = RecordingEngine()
         useGameApiEngine(recorder.engine)
 
-        GameRepositoryImpl(SessionManagerImpl()).voteOnAdventure("ABCD", "arthur", succeed = false)
+        GameRepositoryImpl(SessionManagerImpl(), NoStream).voteOnAdventure("ABCD", "arthur", succeed = false)
 
         val (path, body) = recorder.requests.single()
         assertEquals("/game/ABCD/adventureVote", path)
@@ -183,7 +187,7 @@ class GameRepositoryImplTest {
     fun `an Arnold character maps to a good role that sees no one`() = runTest {
         useGameApiEngine(jsonEngine("""{"name":"ARNOLD","sees":[]}"""))
 
-        val result = GameRepositoryImpl(SessionManagerImpl()).getCharacter("ABCD")
+        val result = GameRepositoryImpl(SessionManagerImpl(), NoStream).getCharacter("ABCD")
 
         val character = assertIs<Result.Success<Character, DataError.Network>>(result).data
         assertEquals(Role.ARNOLD, character.role)
@@ -197,7 +201,7 @@ class GameRepositoryImplTest {
         useGameApiEngine(MockEngine { respondError(HttpStatusCode.Unauthorized) })
 
         sessionManager.events.test {
-            GameRepositoryImpl(sessionManager).getGameInfo("ABCD")
+            GameRepositoryImpl(sessionManager, NoStream).getGameInfo("ABCD")
             // kmpgen's `eitherRequest` never lets a non-2xx reach the HttpClient response
             // validator — it folds the status into `Either.Left` first. The bridge in
             // `EitherToResult.kt` is therefore the only thing that reports an expired session.

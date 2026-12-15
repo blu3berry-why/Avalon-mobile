@@ -21,13 +21,14 @@ object KermitHttpLogger : Logger {
 
 /**
  * Installs Ktor's `Logging` plugin wired to [KermitHttpLogger] with `LogLevel.ALL` and the
- * `Authorization` header sanitized. Reused by the kmpgen-managed `Api` client in batch 2 via
+ * `Authorization` header sanitized. Streaming clients pass a level that skips bodies, so the
+ * plugin never tries to read an endless response. Reused by the kmpgen-managed `Api` client in batch 2 via
  * `Api.updateClient(decorator = ::installKermitLogging)`.
  */
-fun HttpClientConfig<*>.installKermitLogging() {
+fun HttpClientConfig<*>.installKermitLogging(logLevel: LogLevel = LogLevel.ALL) {
     install(Logging) {
         logger = KermitHttpLogger
-        level = LogLevel.ALL
+        level = logLevel
         sanitizeHeader { name -> name == HttpHeaders.Authorization }
     }
 }

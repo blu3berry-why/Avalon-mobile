@@ -5,6 +5,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.logging.LogLevel
+import io.ktor.client.plugins.sse.SSE
 import io.ktor.client.request.HttpRequestPipeline
 import io.ktor.http.HttpHeaders
 import kotlinx.serialization.json.Json
@@ -35,9 +37,10 @@ val AvalonJson: Json = Json {
 fun createHttpClient(
     engine: HttpClientEngine,
     tokenStorage: TokenStorage,
+    logLevel: LogLevel = LogLevel.ALL,
     decorator: HttpClientConfig<*>.() -> Unit = {},
 ): HttpClient = HttpClient(engine) {
-    installKermitLogging()
+    installKermitLogging(logLevel)
     install(HttpTimeout) {
         requestTimeoutMillis = REQUEST_TIMEOUT_MILLIS
         connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
@@ -53,6 +56,24 @@ fun createHttpClient(
             context.headers.append(HttpHeaders.Authorization, "Bearer $token")
         }
     }
+}
+
+/**
+ * The client behind [hu.blu3berry.avalon.core.data.stream.KtorGameStateSource]: same engine,
+ * timeouts and bearer interceptor as the API clients, plus the `SSE` plugin. Logging stays at
+ * headers so the plugin never buffers the endless event stream. The stream request lifts the
+ * request timeout itself; the socket timeout stays, and with the server's 15 s heartbeat it is
+ * what detects a dead connection.
+ */
+fun createGameStateStreamClient(
+    engine: HttpClientEngine,
+    tokenStorage: TokenStorage,
+): HttpClient = createHttpClient(
+    engine = engine,
+    tokenStorage = tokenStorage,
+    logLevel = LogLevel.HEADERS,
+) {
+    install(SSE)
 }
 
 /**

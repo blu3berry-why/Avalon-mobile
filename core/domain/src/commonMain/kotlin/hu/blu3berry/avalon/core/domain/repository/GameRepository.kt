@@ -10,16 +10,17 @@ import kotlinx.coroutines.flow.Flow
 /**
  * In-game actions plus the live game state.
  *
- * [observeGameInfo] is the D1 seam: it is a polling loop today (the server exposes no push
- * channel), but callers only ever see a `Flow`, so swapping in a WebSocket later is a
- * repository-internal change. Nothing else in the app polls.
+ * [observeGameInfo] is the D1 seam: the data layer subscribes to the server's game-state
+ * stream (board #39), reconnecting and falling back to polling on its own, but callers only
+ * ever see a `Flow`, so the transport is a repository-internal choice.
  */
 interface GameRepository {
 
     /**
      * Emits the game state until the collector stops. Failures are emitted as
-     * `Result.Failure` rather than terminating the flow — a dropped poll must not kill the
-     * screen's subscription.
+     * `Result.Failure` rather than terminating the flow — a dropped read must not kill the
+     * screen's subscription. An expired session (`UNAUTHORIZED`) is the one failure that
+     * completes the flow.
      */
     fun observeGameInfo(lobbyCode: String): Flow<Result<GameInfo, DataError.Network>>
 

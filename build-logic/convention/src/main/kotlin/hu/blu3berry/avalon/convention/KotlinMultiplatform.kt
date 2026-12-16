@@ -3,6 +3,7 @@ package hu.blu3berry.avalon.convention
 import com.android.build.api.dsl.LibraryExtension
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 internal fun Project.configureKotlinMultiplatform() {
@@ -27,6 +28,14 @@ internal fun Project.configureKotlinMultiplatform() {
         // instead" warning for each.
         iosArm64()
         iosSimulatorArm64()
+
+        // SPIKE (spike/web-target): Compose Multiplatform web via Kotlin/Wasm. Every library
+        // module gets the target so :composeApp can consume them; :composeApp adds
+        // binaries.executable() itself.
+        @OptIn(ExperimentalWasmDsl::class)
+        wasmJs {
+            browser()
+        }
 
         compilerOptions {
             freeCompilerArgs.add("-Xexpect-actual-classes")

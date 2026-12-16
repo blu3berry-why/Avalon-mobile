@@ -1,4 +1,5 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     alias(libs.plugins.convention.cmp.library)
@@ -15,6 +16,18 @@ kotlin {
             baseName = "ComposeApp"
             isStatic = true
         }
+    }
+
+    // SPIKE (spike/web-target): the browser app. The target itself comes from the
+    // kmp.library convention; this only makes :composeApp produce a runnable bundle.
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser {
+            commonWebpackConfig {
+                outputFileName = "composeApp.js"
+            }
+        }
+        binaries.executable()
     }
 
     sourceSets {
@@ -77,3 +90,4 @@ tasks.withType<Test>().configureEach {
     inputs.dir(layout.projectDirectory.dir("src")).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(repoRoot.resolve("androidApp/src")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
+

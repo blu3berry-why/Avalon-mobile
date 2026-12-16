@@ -4,6 +4,7 @@ import hu.blu3berry.avalon.core.data.generated.auth.api.DefaultApi
 import hu.blu3berry.avalon.core.data.generated.auth.models.Credentials
 import hu.blu3berry.avalon.core.data.generated.auth.models.Registration
 import hu.blu3berry.avalon.core.data.network.toResult
+import hu.blu3berry.avalon.core.data.storage.ActiveLobbyStorage
 import hu.blu3berry.avalon.core.data.storage.TokenStorage
 import hu.blu3berry.avalon.core.domain.repository.AuthRepository
 import hu.blu3berry.avalon.core.domain.result.DataError
@@ -22,6 +23,7 @@ import hu.blu3berry.avalon.core.domain.session.SessionManager
  */
 class AuthRepositoryImpl(
     private val tokenStorage: TokenStorage,
+    private val activeLobbyStorage: ActiveLobbyStorage,
     private val sessionManager: SessionManager,
 ) : AuthRepository {
 
@@ -43,8 +45,10 @@ class AuthRepositoryImpl(
             .toResult()
             .asEmptyDataResult()
 
+    // The remembered lobby goes with the session: a logged-out device must not rejoin anyone.
     override suspend fun logout() {
         tokenStorage.clear()
+        activeLobbyStorage.clear()
         sessionManager.emit(AuthEvent.LogoutRequired)
     }
 

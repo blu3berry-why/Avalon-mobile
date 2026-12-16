@@ -8,8 +8,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -17,7 +20,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import hu.blu3berry.avalon.auth.LoginScreen
 import hu.blu3berry.avalon.auth.RegisterScreen
+import hu.blu3berry.avalon.core.domain.model.RejoinTarget
 import hu.blu3berry.avalon.core.domain.repository.AuthRepository
+import hu.blu3berry.avalon.core.domain.repository.RejoinRepository
 import hu.blu3berry.avalon.core.domain.session.AuthEvent
 import hu.blu3berry.avalon.core.domain.session.SessionManager
 import hu.blu3berry.avalon.designsystem.molecules.FullScreenLoading
@@ -68,10 +73,12 @@ fun App() {
 private fun AvalonNavHost(
     authRepository: AuthRepository = koinInject(),
     sessionManager: SessionManager = koinInject(),
+    rejoinRepository: RejoinRepository = koinInject(),
 ) {
-    // Start destination depends on the stored token; show a loading screen until it is known.
+    // Start destination depends on the stored token and the remembered lobby; show a loading
+    // screen until it is known.
     val start by produceState<StartDestination?>(initialValue = null) {
-        value = resolveStartDestination(authRepository)
+        value = resolveStartDestination(authRepository, rejoinRepository)
     }
     val startDestination = start
     if (startDestination == null) {
@@ -95,8 +102,9 @@ private fun AvalonNavHost(
     NavHost(
         navController = navController,
         startDestination = when (startDestination) {
-            StartDestination.HOME -> HomeRoute
-            StartDestination.LOGIN -> LoginRoute()
+            StartDestination.Login -> LoginRoute()
+            // A rejoin starts on Home and navigates in below, so the back stack matches a normal join.
+            StartDestination.Home, is StartDestination.Rejoin -> HomeRoute
         },
     ) {
         composable<LoginRoute> { entry ->
@@ -134,7 +142,10 @@ private fun AvalonNavHost(
                         popUpTo<HomeRoute>()
                     }
                 },
-                onLeft = { navController.popBackStack() },
+                onLeft = {
+                    scope.launch { rejoinRepository.forget() }
+                    navController.popBackStack()
+                },
             )
         }
         composable<ProfileRoute> {
@@ -144,10 +155,25 @@ private fun AvalonNavHost(
             val route = entry.toRoute<GameRoute>()
             GameScreen(
                 lobbyCode = route.lobbyCode,
+                // Only reachable from the end screen: the game has a winner, nothing to rejoin.
                 onExit = {
+                    scope.launch { rejoinRepository.forget() }
                     navController.navigate(HomeRoute) { popUpTo(0) { inclusive = true } }
                 },
             )
+        }
+    }
+
+    // One-shot jump into the remembered lobby or game. Saveable so a restored back stack (process
+    // death) is not pushed a second time.
+    var rejoinHandled by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(startDestination) {
+        val target = (startDestination as? StartDestination.Rejoin)?.target ?: return@LaunchedEffect
+        if (rejoinHandled) return@LaunchedEffect
+        rejoinHandled = true
+        when (target) {
+            is RejoinTarget.Lobby -> navController.navigate(LobbyRoute(target.lobbyCode))
+            is RejoinTarget.Game -> navController.navigate(GameRoute(target.lobbyCode))
         }
     }
 }

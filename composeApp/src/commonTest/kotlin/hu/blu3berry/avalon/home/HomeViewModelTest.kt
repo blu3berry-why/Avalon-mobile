@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import hu.blu3berry.avalon.core.domain.result.DataError
 import hu.blu3berry.avalon.core.domain.result.Result
 import hu.blu3berry.avalon.lobby.FakeLobbyRepository
+import hu.blu3berry.avalon.startup.FakeRejoinRepository
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -21,6 +22,7 @@ class HomeViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeLobbyRepository()
+    private val rejoin = FakeRejoinRepository()
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -31,37 +33,40 @@ class HomeViewModelTest {
     @Test
     fun `create success enters the new lobby`() = runTest(dispatcher) {
         repository.createResult = Result.Success("WXYZ")
-        val vm = HomeViewModel(repository)
+        val vm = HomeViewModel(repository, rejoin)
         vm.events.test {
             vm.onAction(HomeAction.CreateLobby)
             assertEquals(HomeEvent.EnterLobby("WXYZ"), awaitItem())
         }
+        assertEquals(listOf("WXYZ"), rejoin.remembered)
     }
 
     @Test
     fun `join success enters the lobby with the trimmed code`() = runTest(dispatcher) {
-        val vm = HomeViewModel(repository)
+        val vm = HomeViewModel(repository, rejoin)
         vm.onAction(HomeAction.JoinCodeChanged(" ABCD "))
         vm.events.test {
             vm.onAction(HomeAction.JoinLobby)
             assertEquals(HomeEvent.EnterLobby("ABCD"), awaitItem())
         }
+        assertEquals(listOf("ABCD"), rejoin.remembered)
     }
 
     @Test
     fun `join failure surfaces the error`() = runTest(dispatcher) {
         repository.joinResult = Result.Failure(DataError.Network.NOT_FOUND)
-        val vm = HomeViewModel(repository)
+        val vm = HomeViewModel(repository, rejoin)
         vm.onAction(HomeAction.JoinCodeChanged("NOPE"))
         vm.onAction(HomeAction.JoinLobby)
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(DataError.Network.NOT_FOUND, vm.state.value.error)
+        assertTrue(rejoin.remembered.isEmpty())
     }
 
     @Test
     fun `dismissing an error clears it but keeps the retry`() = runTest(dispatcher) {
         repository.joinResult = Result.Failure(DataError.Network.NO_INTERNET)
-        val vm = HomeViewModel(repository)
+        val vm = HomeViewModel(repository, rejoin)
         vm.onAction(HomeAction.JoinCodeChanged("ABCD"))
         vm.onAction(HomeAction.JoinLobby)
         dispatcher.scheduler.advanceUntilIdle()
@@ -75,7 +80,7 @@ class HomeViewModelTest {
     @Test
     fun `retry re-sends a failed join with the same code`() = runTest(dispatcher) {
         repository.joinResult = Result.Failure(DataError.Network.NO_INTERNET)
-        val vm = HomeViewModel(repository)
+        val vm = HomeViewModel(repository, rejoin)
         vm.onAction(HomeAction.JoinCodeChanged(" ABCD "))
         vm.onAction(HomeAction.JoinLobby)
         dispatcher.scheduler.advanceUntilIdle()
@@ -93,7 +98,7 @@ class HomeViewModelTest {
     @Test
     fun `retry re-sends a failed create`() = runTest(dispatcher) {
         repository.createResult = Result.Failure(DataError.Network.SERVER_ERROR)
-        val vm = HomeViewModel(repository)
+        val vm = HomeViewModel(repository, rejoin)
         vm.onAction(HomeAction.CreateLobby)
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(DataError.Network.SERVER_ERROR, vm.state.value.error)
@@ -108,7 +113,7 @@ class HomeViewModelTest {
 
     @Test
     fun `retry does nothing when nothing failed`() = runTest(dispatcher) {
-        val vm = HomeViewModel(repository)
+        val vm = HomeViewModel(repository, rejoin)
         vm.onAction(HomeAction.Retry)
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(0, repository.createCalls)

@@ -1,7 +1,9 @@
 package hu.blu3berry.avalon.home
 
 import app.cash.turbine.test
+import hu.blu3berry.avalon.core.domain.repository.AuthRepository
 import hu.blu3berry.avalon.core.domain.result.DataError
+import hu.blu3berry.avalon.core.domain.result.EmptyResult
 import hu.blu3berry.avalon.core.domain.result.Result
 import hu.blu3berry.avalon.lobby.FakeLobbyRepository
 import hu.blu3berry.avalon.startup.FakeRejoinRepository
@@ -18,11 +20,24 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
+private class SessionKindAuthRepository(var guest: Boolean = false) : AuthRepository {
+    override suspend fun login(username: String, password: String): EmptyResult<DataError.Network> =
+        Result.Success(Unit)
+    override suspend fun guestLogin(nickname: String): EmptyResult<DataError.Network> = Result.Success(Unit)
+    override suspend fun register(username: String, password: String, email: String?): EmptyResult<DataError.Network> =
+        Result.Success(Unit)
+    override suspend fun logout() = Unit
+    override suspend fun isLoggedIn(): Boolean = true
+    override suspend fun currentUsername(): String? = "arthur"
+    override suspend fun isGuest(): Boolean = guest
+}
+
 class HomeViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeLobbyRepository()
     private val rejoin = FakeRejoinRepository()
+    private val auth = SessionKindAuthRepository()
 
     @BeforeTest
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -33,7 +48,7 @@ class HomeViewModelTest {
     @Test
     fun `create success enters the new lobby`() = runTest(dispatcher) {
         repository.createResult = Result.Success("WXYZ")
-        val vm = HomeViewModel(repository, rejoin)
+        val vm = HomeViewModel(repository, rejoin, auth)
         vm.events.test {
             vm.onAction(HomeAction.CreateLobby)
             assertEquals(HomeEvent.EnterLobby("WXYZ"), awaitItem())
@@ -43,7 +58,7 @@ class HomeViewModelTest {
 
     @Test
     fun `join success enters the lobby with the trimmed code`() = runTest(dispatcher) {
-        val vm = HomeViewModel(repository, rejoin)
+        val vm = HomeViewModel(repository, rejoin, auth)
         vm.onAction(HomeAction.JoinCodeChanged(" ABCD "))
         vm.events.test {
             vm.onAction(HomeAction.JoinLobby)
@@ -55,7 +70,7 @@ class HomeViewModelTest {
     @Test
     fun `join failure surfaces the error`() = runTest(dispatcher) {
         repository.joinResult = Result.Failure(DataError.Network.NOT_FOUND)
-        val vm = HomeViewModel(repository, rejoin)
+        val vm = HomeViewModel(repository, rejoin, auth)
         vm.onAction(HomeAction.JoinCodeChanged("NOPE"))
         vm.onAction(HomeAction.JoinLobby)
         dispatcher.scheduler.advanceUntilIdle()
@@ -66,7 +81,7 @@ class HomeViewModelTest {
     @Test
     fun `dismissing an error clears it but keeps the retry`() = runTest(dispatcher) {
         repository.joinResult = Result.Failure(DataError.Network.NO_INTERNET)
-        val vm = HomeViewModel(repository, rejoin)
+        val vm = HomeViewModel(repository, rejoin, auth)
         vm.onAction(HomeAction.JoinCodeChanged("ABCD"))
         vm.onAction(HomeAction.JoinLobby)
         dispatcher.scheduler.advanceUntilIdle()
@@ -80,7 +95,7 @@ class HomeViewModelTest {
     @Test
     fun `retry re-sends a failed join with the same code`() = runTest(dispatcher) {
         repository.joinResult = Result.Failure(DataError.Network.NO_INTERNET)
-        val vm = HomeViewModel(repository, rejoin)
+        val vm = HomeViewModel(repository, rejoin, auth)
         vm.onAction(HomeAction.JoinCodeChanged(" ABCD "))
         vm.onAction(HomeAction.JoinLobby)
         dispatcher.scheduler.advanceUntilIdle()
@@ -98,7 +113,7 @@ class HomeViewModelTest {
     @Test
     fun `retry re-sends a failed create`() = runTest(dispatcher) {
         repository.createResult = Result.Failure(DataError.Network.SERVER_ERROR)
-        val vm = HomeViewModel(repository, rejoin)
+        val vm = HomeViewModel(repository, rejoin, auth)
         vm.onAction(HomeAction.CreateLobby)
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(DataError.Network.SERVER_ERROR, vm.state.value.error)
@@ -113,10 +128,25 @@ class HomeViewModelTest {
 
     @Test
     fun `retry does nothing when nothing failed`() = runTest(dispatcher) {
-        val vm = HomeViewModel(repository, rejoin)
+        val vm = HomeViewModel(repository, rejoin, auth)
         vm.onAction(HomeAction.Retry)
         dispatcher.scheduler.advanceUntilIdle()
         assertEquals(0, repository.createCalls)
         assertTrue(repository.joinedCodes.isEmpty())
+    }
+
+    @Test
+    fun `an account session shows the Profile entry`() = runTest(dispatcher) {
+        val vm = HomeViewModel(repository, rejoin, auth)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(vm.state.value.showProfile)
+    }
+
+    @Test
+    fun `a guest session hides the Profile entry`() = runTest(dispatcher) {
+        auth.guest = true
+        val vm = HomeViewModel(repository, rejoin, auth)
+        dispatcher.scheduler.advanceUntilIdle()
+        assertFalse(vm.state.value.showProfile)
     }
 }

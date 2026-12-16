@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -21,6 +22,15 @@ private class FakeAuthRepository : AuthRepository {
     var loginResult: EmptyResult<DataError.Network> = Result.Success(Unit)
     var registerResult: EmptyResult<DataError.Network> = Result.Success(Unit)
     var loginCalls = 0
+    var guestResult: EmptyResult<DataError.Network> = Result.Success(Unit)
+    val guestNicknames = mutableListOf<String>()
+
+    override suspend fun guestLogin(nickname: String): EmptyResult<DataError.Network> {
+        guestNicknames += nickname
+        return guestResult
+    }
+
+    override suspend fun isGuest(): Boolean = false
 
     override suspend fun login(username: String, password: String): EmptyResult<DataError.Network> {
         loginCalls++
@@ -138,5 +148,51 @@ class AuthViewModelsTest {
         dispatcher.scheduler.advanceUntilIdle()
         vm.onAction(RegisterAction.DismissError)
         assertNull(vm.state.value.error)
+    }
+
+    @Test
+    fun `valid nickname plays as guest with the trimmed nickname`() = runTest(dispatcher) {
+        val vm = LoginViewModel(repository)
+        vm.onAction(LoginAction.NicknameChanged("  Árvíztűrő_2 "))
+        assertTrue(vm.state.value.canPlayAsGuest)
+        vm.events.test {
+            vm.onAction(LoginAction.PlayAsGuest)
+            assertEquals(LoginEvent.LoggedIn, awaitItem())
+        }
+        assertEquals(listOf("Árvíztűrő_2"), repository.guestNicknames)
+        assertEquals(0, repository.loginCalls)
+        assertFalse(vm.state.value.isLoading)
+    }
+
+    @Test
+    fun `invalid nickname is blocked before any request`() = runTest(dispatcher) {
+        val vm = LoginViewModel(repository)
+        for (nickname in listOf("", "   ", "Merlin#1", "a".repeat(21), "wizard!")) {
+            vm.onAction(LoginAction.NicknameChanged(nickname))
+            assertFalse(vm.state.value.canPlayAsGuest, nickname)
+            vm.onAction(LoginAction.PlayAsGuest)
+        }
+        dispatcher.scheduler.advanceUntilIdle()
+        assertTrue(repository.guestNicknames.isEmpty())
+        assertTrue(vm.state.value.showNicknameHint)
+    }
+
+    @Test
+    fun `server 400 on the guest path shows the server's nickname message`() = runTest(dispatcher) {
+        repository.guestResult = Result.Failure(DataError.Network.BAD_REQUEST)
+        val vm = LoginViewModel(repository)
+        vm.onAction(LoginAction.NicknameChanged("Merlin"))
+        vm.events.test {
+            vm.onAction(LoginAction.PlayAsGuest)
+            dispatcher.scheduler.advanceUntilIdle()
+            expectNoEvents()
+        }
+        assertEquals(DataError.Network.BAD_REQUEST, vm.state.value.guestError)
+        assertNull(vm.state.value.error)
+        assertEquals(
+            "nickname must be 1-20 letters, digits, spaces, _ or -",
+            vm.state.value.guestError?.toGuestMessage(),
+        )
+        assertFalse(vm.state.value.isLoading)
     }
 }

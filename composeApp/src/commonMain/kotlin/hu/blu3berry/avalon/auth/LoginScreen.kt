@@ -8,6 +8,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import hu.blu3berry.avalon.designsystem.atoms.AvalonButton
+import hu.blu3berry.avalon.designsystem.atoms.AvalonDivider
+import hu.blu3berry.avalon.designsystem.atoms.AvalonOutlinedButton
 import hu.blu3berry.avalon.designsystem.atoms.AvalonTextButton
 import hu.blu3berry.avalon.designsystem.atoms.AvalonTextField
 import hu.blu3berry.avalon.designsystem.atoms.contentWidth
@@ -35,7 +37,7 @@ fun LoginScreen(
 
     // Auth wording on purpose: a 401 on login means "wrong password", not "session expired".
     AvalonScreenScaffold(
-        errorMessage = state.error?.toAuthMessage(),
+        errorMessage = state.error?.toAuthMessage() ?: state.guestError?.toGuestMessage(),
         onDismissError = { viewModel.onAction(LoginAction.DismissError) },
     ) { padding ->
         ScreenContent(contentPadding = padding, scrollable = false, centerVertically = true) {
@@ -72,6 +74,28 @@ fun LoginScreen(
             )
 
             AvalonTextButton(text = "No account? Register", onClick = onRegisterClick)
+
+            AvalonDivider(modifier = Modifier.contentWidth())
+
+            AvalonTextField(
+                value = state.nickname,
+                onValueChange = { viewModel.onAction(LoginAction.NicknameChanged(it)) },
+                label = "Nickname",
+                modifier = Modifier.contentWidth(),
+            )
+            if (state.showNicknameHint) {
+                Text(
+                    "Use 1-20 letters, digits, spaces, _ or -",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            AvalonOutlinedButton(
+                text = "Play as guest",
+                onClick = { viewModel.onAction(LoginAction.PlayAsGuest) },
+                enabled = state.canPlayAsGuest,
+                modifier = Modifier.contentWidth(),
+            )
         }
     }
 }

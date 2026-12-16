@@ -13,3 +13,9 @@ fun DataError.Network.toAuthMessage(): String = when (this) {
     -> "The server is having trouble — try again later"
     else -> "Something went wrong ($name)"
 }
+
+/** Guest-path wording: a 400 is the server refusing the nickname, shown with its own sentence. */
+fun DataError.Network.toGuestMessage(): String = when (this) {
+    DataError.Network.BAD_REQUEST -> GuestNickname.RULE_MESSAGE
+    else -> toAuthMessage()
+}

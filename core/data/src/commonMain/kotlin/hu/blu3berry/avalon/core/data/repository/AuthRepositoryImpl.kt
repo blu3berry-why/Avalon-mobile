@@ -2,6 +2,7 @@ package hu.blu3berry.avalon.core.data.repository
 
 import hu.blu3berry.avalon.core.data.generated.auth.api.DefaultApi
 import hu.blu3berry.avalon.core.data.generated.auth.models.Credentials
+import hu.blu3berry.avalon.core.data.generated.auth.models.GuestRequest
 import hu.blu3berry.avalon.core.data.generated.auth.models.Registration
 import hu.blu3berry.avalon.core.data.network.toResult
 import hu.blu3berry.avalon.core.data.storage.ActiveLobbyStorage
@@ -33,6 +34,17 @@ class AuthRepositoryImpl(
             .onSuccess { token ->
                 tokenStorage.saveToken(token.token)
                 tokenStorage.saveUsername(token.username)
+                tokenStorage.saveGuest(false)
+            }
+            .asEmptyDataResult()
+
+    override suspend fun guestLogin(nickname: String): EmptyResult<DataError.Network> =
+        DefaultApi.guestLogin(GuestRequest(nickname = nickname))
+            .toResult()
+            .onSuccess { token ->
+                tokenStorage.saveToken(token.token)
+                tokenStorage.saveUsername(token.username)
+                tokenStorage.saveGuest(true)
             }
             .asEmptyDataResult()
 
@@ -55,4 +67,6 @@ class AuthRepositoryImpl(
     override suspend fun isLoggedIn(): Boolean = tokenStorage.hasToken()
 
     override suspend fun currentUsername(): String? = tokenStorage.getUsername()
+
+    override suspend fun isGuest(): Boolean = tokenStorage.isGuest()
 }

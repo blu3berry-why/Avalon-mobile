@@ -74,8 +74,13 @@ class LobbyViewModelTest {
         assertEquals(null, vm.state.value.error)
     }
 
+    private fun players(n: Int): Result<List<String>, DataError.Network> =
+        Result.Success((1..n).map { "p$it" })
+
     @Test
     fun `start success emits GameStarted`() = lobbyTest { vm ->
+        lobbyRepository.playerNamesResults.add(players(5))
+        dispatcher.scheduler.advanceTimeBy(1)
         vm.events.test {
             vm.onAction(LobbyAction.Start)
             assertEquals(LobbyEvent.GameStarted, awaitItem())
@@ -84,10 +89,44 @@ class LobbyViewModelTest {
 
     @Test
     fun `start failure surfaces error`() = lobbyTest { vm ->
+        lobbyRepository.playerNamesResults.add(players(5))
+        dispatcher.scheduler.advanceTimeBy(1)
         lobbyRepository.startResult = Result.Failure(DataError.Network.BAD_REQUEST)
         vm.onAction(LobbyAction.Start)
         dispatcher.scheduler.advanceTimeBy(1)
         assertEquals(DataError.Network.BAD_REQUEST, vm.state.value.error)
+    }
+
+    @Test
+    fun `start is gated to the player counts the server accepts`() = lobbyTest { vm ->
+        // Server rule (StartLobby.kt): 5..10 players.
+        assertEquals(false, vm.state.value.canStart)
+        assertEquals(null, vm.state.value.startBlockedReason)
+
+        val expected = mapOf(
+            4 to "Need at least 5 players",
+            5 to null,
+            10 to null,
+            11 to "At most 10 players can play",
+        )
+        var tick = 0
+        for ((count, reason) in expected) {
+            lobbyRepository.playerNamesResults.add(players(count))
+            dispatcher.scheduler.advanceTimeBy(if (tick++ == 0) 1 else 2100)
+            assertEquals(count, vm.state.value.players.size)
+            assertEquals(reason == null, vm.state.value.canStart, "count $count")
+            assertEquals(reason, vm.state.value.startBlockedReason, "count $count")
+        }
+    }
+
+    @Test
+    fun `start does nothing below the minimum player count`() = lobbyTest { vm ->
+        lobbyRepository.playerNamesResults.add(players(4))
+        dispatcher.scheduler.advanceTimeBy(1)
+        vm.onAction(LobbyAction.Start)
+        dispatcher.scheduler.advanceTimeBy(1)
+        assertEquals(false, vm.state.value.isStarting)
+        assertEquals(0, lobbyRepository.startedCodes.size)
     }
 
     @Test

@@ -3,6 +3,7 @@ package hu.blu3berry.avalon.game
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,6 +18,7 @@ import hu.blu3berry.avalon.designsystem.atoms.contentWidth
 import hu.blu3berry.avalon.designsystem.foundation.theme.extended
 import hu.blu3berry.avalon.designsystem.molecules.AvalonButtonRow
 import hu.blu3berry.avalon.designsystem.molecules.AvalonScreenScaffold
+import hu.blu3berry.avalon.designsystem.molecules.ConfirmDialog
 import hu.blu3berry.avalon.designsystem.molecules.LabeledCheckboxRow
 import hu.blu3berry.avalon.designsystem.molecules.ScreenContent
 import hu.blu3berry.avalon.ui.toUserMessage
@@ -30,6 +32,14 @@ fun GameScreen(
     viewModel: GameViewModel = koinViewModel { parametersOf(lobbyCode) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                GameEvent.Left -> onExit()
+            }
+        }
+    }
 
     // No retry here: a dropped poll retries on the next tick, and a failed vote is re-sent
     // with the same button.
@@ -54,7 +64,28 @@ fun GameScreen(
                 GamePhase.ASSASSIN_GUESS -> AssassinGuess(state, viewModel::onAction)
                 GamePhase.OUTCOME -> Outcome(state, viewModel::onAction, onExit)
             }
+
+            // The end screen has its own exit.
+            if (state.phase != GamePhase.OUTCOME) {
+                AvalonTextButton(
+                    text = "Leave game",
+                    onClick = { viewModel.onAction(GameAction.RequestLeave) },
+                    destructive = true,
+                )
+            }
         }
+    }
+
+    if (state.confirmingLeave) {
+        ConfirmDialog(
+            title = "Leave the game?",
+            text = "You will go back to the lobby list. The others keep playing without you, " +
+                "and you cannot rejoin this game from the app afterwards.",
+            confirmLabel = "Leave",
+            destructive = true,
+            onConfirm = { viewModel.onAction(GameAction.ConfirmLeave) },
+            onDismiss = { viewModel.onAction(GameAction.CancelLeave) },
+        )
     }
 }
 

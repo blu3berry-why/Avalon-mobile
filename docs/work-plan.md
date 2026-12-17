@@ -130,8 +130,9 @@ as possible in one session, but never at the cost of quality. Rules:
 
   Error / loading — **delivered by OpenSpec change `game-table-polish`** (snackbar errors with
   dismiss + Retry on Home/Lobby/Profile, the `ProfileViewModel` fix, `App()` loading screen with
-  throw → Login, Lobby loading state). Still open from this list: Lobby Start gating and the
-  Game leave/exit path. The box stays unticked until the identity half lands.
+  throw → Login, Lobby loading state). Lobby Start gating (5-10 players, matching the server) and the
+  Game leave/exit path landed in the board-item-57 PR. The box stays unticked until the identity
+  half lands.
 
   - Give each screen a `Scaffold` with a `SnackbarHost`, and surface `state.error` through it
     (dismissible, auto-expiring) instead of the permanent inline `Text` used today. Keep the

@@ -86,9 +86,13 @@ fun LobbyScreen(
             AvalonButton(
                 text = "Start game",
                 onClick = { viewModel.onAction(LobbyAction.Start) },
+                enabled = state.canStart,
                 loading = state.isStarting,
                 modifier = Modifier.contentWidth(),
             )
+            state.startBlockedReason?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall)
+            }
 
             AvalonTextButton(text = "Leave lobby", onClick = { viewModel.onAction(LobbyAction.Leave) })
         }

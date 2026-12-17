@@ -57,6 +57,8 @@ data class GameState(
     val guessTarget: String? = null,
     val selectedTeam: Set<String> = emptySet(),
     val isSubmitting: Boolean = false,
+    /** The leave confirmation dialog is showing. */
+    val confirmingLeave: Boolean = false,
     val error: DataError.Network? = null,
 ) {
     val isKing: Boolean get() = username != null && info?.king == username
@@ -111,7 +113,17 @@ sealed interface GameAction {
     data object ConfirmGuess : GameAction
     /** Any player, once the game has a winner: start the next game in the same lobby. */
     data object PlayAgain : GameAction
+    /** Ask to leave the game; shows the confirmation dialog. */
+    data object RequestLeave : GameAction
+    data object CancelLeave : GameAction
+    /** Leave after confirming. Client only: see [GameViewModel]. */
+    data object ConfirmLeave : GameAction
     data object DismissError : GameAction
+}
+
+sealed interface GameEvent {
+    /** The player confirmed leaving; the screen navigates away. */
+    data object Left : GameEvent
 }
 
 /**
@@ -125,12 +137,16 @@ internal fun GameInfo.isReplacedBy(next: GameInfo): Boolean {
     return winner != Winner.NOT_DECIDED || decided(next) < decided(this)
 }
 
+/**
+ * Leaving is client-only on purpose: the server's `/lobby/{code}/leave` removes the player from
+ * the lobby's player list, which would corrupt a running game. The player just stops polling.
+ */
 class GameViewModel(
     private val gameRepository: GameRepository,
     private val lobbyRepository: LobbyRepository,
     authRepository: AuthRepository,
     lobbyCode: String,
-) : MviViewModel<GameState, GameAction, Nothing>(GameState(lobbyCode)) {
+) : MviViewModel<GameState, GameAction, GameEvent>(GameState(lobbyCode)) {
 
     private val lobbyCode: String get() = state.value.lobbyCode
 
@@ -214,6 +230,12 @@ class GameViewModel(
             }
             GameAction.ConfirmGuess -> confirmGuess()
             GameAction.PlayAgain -> playAgain()
+            GameAction.RequestLeave -> updateState { copy(confirmingLeave = true) }
+            GameAction.CancelLeave -> updateState { copy(confirmingLeave = false) }
+            GameAction.ConfirmLeave -> if (state.value.confirmingLeave) {
+                updateState { copy(confirmingLeave = false) }
+                sendEvent(GameEvent.Left)
+            }
             GameAction.DismissError -> updateState { copy(error = null) }
         }
     }

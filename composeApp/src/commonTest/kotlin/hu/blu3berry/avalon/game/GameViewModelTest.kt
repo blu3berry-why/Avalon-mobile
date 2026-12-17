@@ -11,6 +11,7 @@ import hu.blu3berry.avalon.core.domain.result.Result
 import hu.blu3berry.avalon.lobby.FakeGameRepository
 import hu.blu3berry.avalon.lobby.FakeLobbyRepository
 import hu.blu3berry.avalon.lobby.gameInfo
+import app.cash.turbine.test
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -418,5 +419,35 @@ class GameViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
         vm.onAction(GameAction.DismissError)
         assertEquals(null, vm.state.value.error)
+    }
+
+    @Test
+    fun `leaving needs a confirmation and is client only`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.events.test {
+            vm.onAction(GameAction.RequestLeave)
+            assertTrue(vm.state.value.confirmingLeave)
+            expectNoEvents()
+
+            vm.onAction(GameAction.CancelLeave)
+            assertFalse(vm.state.value.confirmingLeave)
+            expectNoEvents()
+
+            vm.onAction(GameAction.RequestLeave)
+            vm.onAction(GameAction.ConfirmLeave)
+            assertEquals(GameEvent.Left, awaitItem())
+            assertFalse(vm.state.value.confirmingLeave)
+        }
+        // The server's leave endpoint would drop the player from a running game; not called.
+        assertEquals(0, lobbyRepository.leaveCalls)
+    }
+
+    @Test
+    fun `confirming without asking first does nothing`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.events.test {
+            vm.onAction(GameAction.ConfirmLeave)
+            expectNoEvents()
+        }
     }
 }

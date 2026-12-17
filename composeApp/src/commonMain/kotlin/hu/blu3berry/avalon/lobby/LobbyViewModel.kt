@@ -28,6 +28,23 @@ data class LobbyState(
     val error: DataError.Network? = null,
 ) {
     val canRetry: Boolean = settingsLoadFailed
+
+    /** Why Start is disabled, or null when it is enabled (or the player list is still loading). */
+    val startBlockedReason: String?
+        get() = when {
+            !playersLoaded -> null
+            players.size < MIN_PLAYERS -> "Need at least $MIN_PLAYERS players"
+            players.size > MAX_PLAYERS -> "At most $MAX_PLAYERS players can play"
+            else -> null
+        }
+
+    val canStart: Boolean get() = playersLoaded && startBlockedReason == null
+
+    companion object {
+        // Mirrors the server's start check (StartLobby.kt in avalon-spring): 5..10 players.
+        const val MIN_PLAYERS = 5
+        const val MAX_PLAYERS = 10
+    }
 }
 
 sealed interface LobbyAction {
@@ -126,7 +143,7 @@ class LobbyViewModel(
     }
 
     private fun start() {
-        if (state.value.isStarting) return
+        if (state.value.isStarting || !state.value.canStart) return
         updateState { copy(isStarting = true, error = null) }
         viewModelScope.launch {
             lobbyRepository.start(lobbyCode)

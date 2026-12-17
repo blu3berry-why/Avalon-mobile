@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- System window theme (splash/background behind Compose). Light by day. -->
+    <style name="Theme.Avalon" parent="@android:style/Theme.Material.Light.NoActionBar" />
+</resources>

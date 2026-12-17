@@ -76,6 +76,12 @@ kotlin {
                 implementation(libs.ktor.client.darwin)
             }
         }
+        // SPIKE (spike/web-target): browser fetch engine for the wasm target.
+        wasmJsMain {
+            dependencies {
+                implementation("io.ktor:ktor-client-js:${libs.versions.ktor.get()}")
+            }
+        }
         val desktopMain by getting {
             dependencies {
                 implementation(libs.ktor.client.okhttp)

@@ -87,9 +87,9 @@ class HomeViewModel(
         viewModelScope.launch {
             lobbyRepository.create()
                 .onSuccess { code ->
-                    rejoinRepository.remember(code)
-                    updateState { copy(isLoading = false) }
-                    sendEvent(HomeEvent.EnterLobby(code))
+                    // The server's create does not add the creator as a player, so join explicitly.
+                    // A failure here keeps the created code: Retry re-joins it instead of creating again.
+                    joinAndEnter(code)
                 }
                 .onFailure { error ->
                     updateState { copy(isLoading = false, error = error, failedRequest = HomeRequest.Create) }
@@ -100,16 +100,18 @@ class HomeViewModel(
     private fun join(code: String) {
         if (code.isBlank() || state.value.isLoading) return
         updateState { copy(isLoading = true, error = null, failedRequest = null) }
-        viewModelScope.launch {
-            lobbyRepository.join(code)
-                .onSuccess {
-                    rejoinRepository.remember(code)
-                    updateState { copy(isLoading = false) }
-                    sendEvent(HomeEvent.EnterLobby(code))
-                }
-                .onFailure { error ->
-                    updateState { copy(isLoading = false, error = error, failedRequest = HomeRequest.Join(code)) }
-                }
-        }
+        viewModelScope.launch { joinAndEnter(code) }
+    }
+
+    private suspend fun joinAndEnter(code: String) {
+        lobbyRepository.join(code)
+            .onSuccess {
+                rejoinRepository.remember(code)
+                updateState { copy(isLoading = false) }
+                sendEvent(HomeEvent.EnterLobby(code))
+            }
+            .onFailure { error ->
+                updateState { copy(isLoading = false, error = error, failedRequest = HomeRequest.Join(code)) }
+            }
     }
 }

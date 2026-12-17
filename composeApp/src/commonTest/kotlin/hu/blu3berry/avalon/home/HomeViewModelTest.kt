@@ -57,6 +57,38 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `create success joins the new lobby before entering it`() = runTest(dispatcher) {
+        repository.createResult = Result.Success("WXYZ")
+        val vm = HomeViewModel(repository, rejoin, auth)
+        vm.events.test {
+            vm.onAction(HomeAction.CreateLobby)
+            assertEquals(HomeEvent.EnterLobby("WXYZ"), awaitItem())
+        }
+        assertEquals(listOf("WXYZ"), repository.joinedCodes)
+    }
+
+    @Test
+    fun `create then join failure shows the error and retry re-joins without creating again`() = runTest(dispatcher) {
+        repository.createResult = Result.Success("WXYZ")
+        repository.joinResult = Result.Failure(DataError.Network.NO_INTERNET)
+        val vm = HomeViewModel(repository, rejoin, auth)
+        vm.events.test {
+            vm.onAction(HomeAction.CreateLobby)
+            dispatcher.scheduler.advanceUntilIdle()
+            expectNoEvents()
+            assertEquals(DataError.Network.NO_INTERNET, vm.state.value.error)
+            assertTrue(rejoin.remembered.isEmpty())
+
+            repository.joinResult = Result.Success(Unit)
+            vm.onAction(HomeAction.Retry)
+            assertEquals(HomeEvent.EnterLobby("WXYZ"), awaitItem())
+        }
+        assertEquals(1, repository.createCalls)
+        assertEquals(listOf("WXYZ", "WXYZ"), repository.joinedCodes)
+        assertEquals(listOf("WXYZ"), rejoin.remembered)
+    }
+
+    @Test
     fun `join success enters the lobby with the trimmed code`() = runTest(dispatcher) {
         val vm = HomeViewModel(repository, rejoin, auth)
         vm.onAction(HomeAction.JoinCodeChanged(" ABCD "))

@@ -12,6 +12,8 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 
 private class SessionCheckAuthRepository(private val check: () -> Boolean) : AuthRepository {
+    override suspend fun guestLogin(nickname: String): EmptyResult<DataError.Network> = Result.Success(Unit)
+    override suspend fun isGuest(): Boolean = false
     override suspend fun login(username: String, password: String): EmptyResult<DataError.Network> =
         Result.Success(Unit)
     override suspend fun register(username: String, password: String, email: String?): EmptyResult<DataError.Network> =

@@ -29,6 +29,17 @@ class SecureSettingsTokenStorageTest {
         assertFalse(storage.hasToken())
         assertNull(storage.getToken())
         assertNull(storage.getUsername())
+        assertFalse(storage.isGuest())
+    }
+
+    @Test
+    fun `clear resets the guest flag`() = runTest {
+        storage.saveGuest(true)
+        assertTrue(storage.isGuest())
+
+        storage.clear()
+
+        assertFalse(storage.isGuest())
     }
 
     @Test

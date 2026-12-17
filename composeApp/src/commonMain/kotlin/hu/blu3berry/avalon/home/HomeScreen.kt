@@ -65,7 +65,9 @@ fun HomeScreen(
                 modifier = Modifier.contentWidth(),
             )
 
-            AvalonTextButton(text = "Profile", onClick = onProfileClick)
+            if (state.showProfile) {
+                AvalonTextButton(text = "Profile", onClick = onProfileClick)
+            }
             AvalonTextButton(text = "Log out", onClick = onLogout)
         }
     }

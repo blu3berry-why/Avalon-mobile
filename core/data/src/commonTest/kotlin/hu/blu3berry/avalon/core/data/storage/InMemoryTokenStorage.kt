@@ -9,5 +9,8 @@ class InMemoryTokenStorage : TokenStorage {
     private var username: String? = null
     override suspend fun getUsername(): String? = username
     override suspend fun saveUsername(username: String) { this.username = username }
-    override suspend fun clear() { token = null; username = null }
+    private var guest = false
+    override suspend fun isGuest(): Boolean = guest
+    override suspend fun saveGuest(guest: Boolean) { this.guest = guest }
+    override suspend fun clear() { token = null; username = null; guest = false }
 }

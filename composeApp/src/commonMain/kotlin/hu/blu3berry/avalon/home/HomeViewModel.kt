@@ -1,6 +1,7 @@
 package hu.blu3berry.avalon.home
 
 import androidx.lifecycle.viewModelScope
+import hu.blu3berry.avalon.core.domain.repository.AuthRepository
 import hu.blu3berry.avalon.core.domain.repository.LobbyRepository
 import hu.blu3berry.avalon.core.domain.repository.RejoinRepository
 import hu.blu3berry.avalon.core.domain.result.DataError
@@ -15,6 +16,11 @@ data class HomeState(
     val error: DataError.Network? = null,
     /** The request that last failed; Retry re-runs it. Cleared by the next attempt. */
     val failedRequest: HomeRequest? = null,
+    /**
+     * Profile fetches `/user/{username}`, which a guest does not have. Hidden until the session
+     * is known to be an account, so it never flashes up for a guest.
+     */
+    val showProfile: Boolean = false,
 ) {
     val canJoin: Boolean = joinCode.isNotBlank() && !isLoading
     val canCreate: Boolean = !isLoading
@@ -45,7 +51,15 @@ sealed interface HomeEvent {
 class HomeViewModel(
     private val lobbyRepository: LobbyRepository,
     private val rejoinRepository: RejoinRepository,
+    private val authRepository: AuthRepository,
 ) : MviViewModel<HomeState, HomeAction, HomeEvent>(HomeState()) {
+
+    init {
+        viewModelScope.launch {
+            val guest = authRepository.isGuest()
+            updateState { copy(showProfile = !guest) }
+        }
+    }
 
     override fun onAction(action: HomeAction) {
         when (action) {

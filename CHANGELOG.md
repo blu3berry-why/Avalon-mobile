@@ -13,6 +13,9 @@ pushing a `v<versionName>` tag, which runs the CI `release` job (`docs/release.m
 
 ## [Unreleased]
 
+### Added
+- Play as a guest with a nickname from the login screen; Profile is hidden for guest sessions.
+
 ## [0.1.0]
 
 First versioned build: the Kotlin Multiplatform rewrite (Android, desktop; iOS compiles only).

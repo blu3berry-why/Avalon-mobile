@@ -14,6 +14,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondError
 import io.ktor.client.engine.mock.respondOk
 import io.ktor.http.HttpStatusCode
+import hu.blu3berry.avalon.core.data.network.bodyText
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,6 +40,53 @@ class AuthRepositoryImplTest {
         assertEquals("arthur", tokenStorage.getUsername())
         assertTrue(repository.isLoggedIn())
         assertEquals("arthur", repository.currentUsername())
+    }
+
+    @Test
+    fun `login stores an account session, not a guest`() = runTest {
+        tokenStorage.saveGuest(true)
+        useAuthApiEngine(MockEngine { respondJson("""{"username":"arthur","token":"jwt-123"}""") })
+
+        repository.login("arthur", "excalibur")
+
+        assertFalse(repository.isGuest())
+    }
+
+    @Test
+    fun `guestLogin sends the nickname and persists token, username and the guest flag`() = runTest {
+        var body: String? = null
+        useAuthApiEngine(
+            MockEngine { request ->
+                assertEquals("/guest", request.url.encodedPath)
+                body = request.bodyText()
+                respondJson("""{"username":"Merlin#0042","token":"jwt-guest","guest":true}""")
+            },
+        )
+
+        assertIs<Result.Success<Unit, DataError.Network>>(repository.guestLogin("Merlin"))
+
+        assertEquals("""{"nickname":"Merlin"}""", body)
+        assertEquals("jwt-guest", tokenStorage.getToken())
+        assertEquals("Merlin#0042", repository.currentUsername())
+        assertTrue(repository.isLoggedIn())
+        assertTrue(repository.isGuest())
+    }
+
+    @Test
+    fun `a 400 from guestLogin is BAD_REQUEST and stores nothing`() = runTest {
+        useAuthApiEngine(MockEngine { respondError(HttpStatusCode.BadRequest) })
+
+        sessionManager.events.test {
+            val result = repository.guestLogin("bad#name")
+
+            assertEquals(
+                DataError.Network.BAD_REQUEST,
+                assertIs<Result.Failure<Unit, DataError.Network>>(result).error,
+            )
+            expectNoEvents()
+        }
+        assertFalse(repository.isLoggedIn())
+        assertFalse(repository.isGuest())
     }
 
     @Test
@@ -76,6 +124,7 @@ class AuthRepositoryImplTest {
     fun `logout clears storage and emits LogoutRequired`() = runTest {
         tokenStorage.saveToken("jwt-123")
         tokenStorage.saveUsername("arthur")
+        tokenStorage.saveGuest(true)
         activeLobbyStorage.save(ActiveLobby(lobbyCode = "ABCD", username = "arthur"))
 
         sessionManager.events.test {
@@ -86,6 +135,7 @@ class AuthRepositoryImplTest {
 
         assertNull(tokenStorage.getToken())
         assertNull(tokenStorage.getUsername())
+        assertFalse(tokenStorage.isGuest())
         // A logged-out device must not rejoin the old lobby on next start.
         assertNull(activeLobbyStorage.get())
     }

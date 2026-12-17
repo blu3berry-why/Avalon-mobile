@@ -12,6 +12,13 @@ interface AuthRepository {
 
     suspend fun login(username: String, password: String): EmptyResult<DataError.Network>
 
+    /**
+     * Starts a guest session (no account) with [nickname]; the server answers with a
+     * `<nickname>#<4 digits>` username. Persists the session like [login] and marks it as a
+     * guest. A 400 means the server rejected the nickname.
+     */
+    suspend fun guestLogin(nickname: String): EmptyResult<DataError.Network>
+
     suspend fun register(
         username: String,
         password: String,
@@ -25,4 +32,7 @@ interface AuthRepository {
 
     /** Username the current session was authenticated as; null when logged out. */
     suspend fun currentUsername(): String?
+
+    /** True for a guest session: there is no user record on the server to fetch. */
+    suspend fun isGuest(): Boolean
 }

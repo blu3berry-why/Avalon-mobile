@@ -61,6 +61,31 @@ paths:
           description: Account created.
         '409':
           description: Username already in use.
+  /guest:
+    post:
+      operationId: guestLogin
+      summary: Start a guest session with a nickname only
+      description: >
+        No account is created. The nickname is trimmed and must be 1-20 characters, each a
+        Unicode letter or decimal digit, a space, `_` or `-`. The returned username is
+        `<nickname>#<4 digits>`; the token works on every game route like a login token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuestRequest'
+      responses:
+        '200':
+          description: Guest session started. Returns the guest username and a JWT valid for 24h.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          description: >
+            Invalid nickname. Body `{"message": "nickname must be 1-20 letters, digits,
+            spaces, _ or -"}`.
   /auth:
     get:
       operationId: validateToken
@@ -112,6 +137,12 @@ components:
           description: Optional. Defaults to an empty list server-side.
           items:
             type: string
+    GuestRequest:
+      type: object
+      required: [nickname]
+      properties:
+        nickname:
+          type: string
     TokenResponse:
       type: object
       required: [username, token]
@@ -121,3 +152,6 @@ components:
         token:
           type: string
           description: JWT (HS256), expires 24h after issue.
+        guest:
+          type: boolean
+          description: True for a guest session (`/guest`); absent on `/login`.

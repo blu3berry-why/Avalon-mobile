@@ -7,5 +7,9 @@ interface TokenStorage {
     /** The username the stored token was issued to; null when logged out. */
     suspend fun getUsername(): String?
     suspend fun saveUsername(username: String)
+    /** True when the stored session came from `/guest` (no account on the server). */
+    suspend fun isGuest(): Boolean
+    suspend fun saveGuest(guest: Boolean)
+    /** Forgets the token, the username and the guest flag. */
     suspend fun clear()
 }

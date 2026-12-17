@@ -42,6 +42,8 @@ private class FakeUserRepository : UserRepository {
 }
 
 private class FakeAuthRepository : AuthRepository {
+    override suspend fun guestLogin(nickname: String): EmptyResult<DataError.Network> = Result.Success(Unit)
+    override suspend fun isGuest(): Boolean = false
     var loggedOut = false
     override suspend fun login(username: String, password: String): EmptyResult<DataError.Network> =
         Result.Success(Unit)

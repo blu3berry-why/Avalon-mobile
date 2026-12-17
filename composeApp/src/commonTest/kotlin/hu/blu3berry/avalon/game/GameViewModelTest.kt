@@ -24,6 +24,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 
 private class FakeAuthRepository(private val username: String?) : AuthRepository {
+    override suspend fun guestLogin(nickname: String): EmptyResult<DataError.Network> = Result.Success(Unit)
+    override suspend fun isGuest(): Boolean = false
     override suspend fun login(username: String, password: String): EmptyResult<DataError.Network> =
         Result.Success(Unit)
     override suspend fun register(username: String, password: String, email: String?): EmptyResult<DataError.Network> =

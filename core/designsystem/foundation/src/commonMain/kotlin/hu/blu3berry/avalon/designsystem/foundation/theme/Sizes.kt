@@ -15,6 +15,16 @@ data class AvalonSizes(
     /** Progress indicator shown inside a button while its action runs. */
     val inlineProgress: Dp = 20.dp,
     val inlineProgressStroke: Dp = 2.dp,
+    /** Thinnest outline, e.g. an unplayed quest. */
+    val hairline: Dp = 1.dp,
+    /** One quest on the game's quest track. */
+    val questPip: Dp = 44.dp,
+    /** One rejected-team marker under the quest track. */
+    val proposalPip: Dp = 10.dp,
+    /** Initial badge next to a player's name. */
+    val playerAvatar: Dp = 28.dp,
+    /** Height of the big game-decision buttons (vote, play a card). */
+    val decisionButtonHeight: Dp = 56.dp,
 )
 
 val LocalAvalonSizes = staticCompositionLocalOf { AvalonSizes() }

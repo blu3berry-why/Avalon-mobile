@@ -370,6 +370,42 @@ class GameViewModelTest {
     }
 
     @Test
+    fun `retries the character on its own while the game is quiet`() = runTest(dispatcher) {
+        // The stream only emits on change: a failed first fetch must not wait for the next move.
+        gameRepository.characterResult = Result.Failure(DataError.Network.SERVER_ERROR)
+        val vm = vm()
+        dispatcher.scheduler.runCurrent()
+        gameRepository.infoFlow.emit(Result.Success(gameInfo()))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(null, vm.state.value.character)
+        assertEquals(1, gameRepository.characterCalls)
+
+        val merlin = Character(role = Role.MERLIN, sees = listOf("morgana"))
+        gameRepository.characterResult = Result.Success(merlin)
+        dispatcher.scheduler.advanceTimeBy(1_500)
+        assertEquals(merlin, vm.state.value.character)
+        assertEquals(2, gameRepository.characterCalls)
+
+        dispatcher.scheduler.advanceUntilIdle()
+        assertEquals(2, gameRepository.characterCalls, "no more fetches once the role is known")
+    }
+
+    @Test
+    fun `gives up retrying after a while and resumes on the next update`() = runTest(dispatcher) {
+        gameRepository.characterResult = Result.Failure(DataError.Network.SERVER_ERROR)
+        val vm = vm()
+        dispatcher.scheduler.advanceUntilIdle()
+        emit(gameInfo())
+        val callsAfterBackoff = gameRepository.characterCalls
+        assertTrue(callsAfterBackoff in 2..13, "bounded retries, got $callsAfterBackoff")
+
+        val merlin = Character(role = Role.MERLIN, sees = listOf("morgana"))
+        gameRepository.characterResult = Result.Success(merlin)
+        emit(gameInfo(currentRound = 1))
+        assertEquals(merlin, vm.state.value.character)
+    }
+
+    @Test
     fun `a device that missed the end still notices the new game`() = runTest(dispatcher) {
         val merlin = Character(role = Role.MERLIN, sees = listOf("morgana"))
         gameRepository.characterResult = Result.Success(merlin)

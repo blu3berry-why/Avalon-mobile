@@ -11,10 +11,14 @@ import hu.blu3berry.avalon.core.domain.model.LobbySettings
 import hu.blu3berry.avalon.designsystem.atoms.AvalonButton
 import hu.blu3berry.avalon.designsystem.atoms.AvalonOutlinedButton
 import hu.blu3berry.avalon.designsystem.atoms.AvalonProgress
-import hu.blu3berry.avalon.designsystem.atoms.AvalonTextButton
 import hu.blu3berry.avalon.designsystem.atoms.contentWidth
 import hu.blu3berry.avalon.designsystem.molecules.AvalonScreenScaffold
+import hu.blu3berry.avalon.designsystem.molecules.AvalonTopBar
+import hu.blu3berry.avalon.designsystem.molecules.BottomActionBar
 import hu.blu3berry.avalon.designsystem.molecules.LabeledSwitchRow
+import hu.blu3berry.avalon.designsystem.molecules.PhaseCard
+import hu.blu3berry.avalon.designsystem.molecules.PlayerChoice
+import hu.blu3berry.avalon.designsystem.molecules.PlayerChoiceGrid
 import hu.blu3berry.avalon.designsystem.molecules.ScreenContent
 import hu.blu3berry.avalon.ui.toUserMessage
 import org.koin.compose.viewmodel.koinViewModel
@@ -38,63 +42,77 @@ fun LobbyScreen(
         }
     }
 
+    LobbyContent(state = state, onAction = viewModel::onAction)
+}
+
+/** The lobby for one [state]; stateless, so it can be rendered without a view model. */
+@Composable
+internal fun LobbyContent(state: LobbyState, onAction: (LobbyAction) -> Unit) {
     AvalonScreenScaffold(
         errorMessage = state.error?.toUserMessage(),
-        onDismissError = { viewModel.onAction(LobbyAction.DismissError) },
-        onRetry = if (state.canRetry) ({ viewModel.onAction(LobbyAction.Retry) }) else null,
+        onDismissError = { onAction(LobbyAction.DismissError) },
+        onRetry = if (state.canRetry) ({ onAction(LobbyAction.Retry) }) else null,
+        topBar = {
+            AvalonTopBar(
+                title = "Lobby",
+                subtitle = "Waiting for players",
+                actionLabel = "Leave",
+                onAction = { onAction(LobbyAction.Leave) },
+                destructiveAction = true,
+            )
+        },
+        bottomBar = {
+            BottomActionBar(status = state.startBlockedReason) {
+                AvalonButton(
+                    text = "Start game",
+                    onClick = { onAction(LobbyAction.Start) },
+                    enabled = state.canStart,
+                    loading = state.isStarting,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        },
     ) { padding ->
         ScreenContent(contentPadding = padding) {
-            Text("Lobby", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                state.lobbyCode,
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Text("Share this code with the other players", style = MaterialTheme.typography.bodySmall)
+            PhaseCard(title = "Lobby code", hint = "Share this code with the other players.") {
+                Text(
+                    state.lobbyCode,
+                    style = MaterialTheme.typography.displaySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
 
             if (state.playersLoaded) {
-                Text("Players (${state.players.size})", style = MaterialTheme.typography.titleMedium)
-                state.players.forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                PhaseCard(
+                    title = "Players (${state.players.size})",
+                    hint = "${LobbyState.MIN_PLAYERS}–${LobbyState.MAX_PLAYERS} players can play.",
+                ) {
+                    PlayerChoiceGrid(players = state.players.map { PlayerChoice(it) }, selected = emptySet())
+                }
             } else {
-                Text("Players", style = MaterialTheme.typography.titleMedium)
-                AvalonProgress()
+                PhaseCard(title = "Players") { AvalonProgress() }
             }
 
             state.settings?.let { settings ->
-                Text("Optional roles", style = MaterialTheme.typography.titleMedium)
-                SettingsToggles(
-                    settings = settings,
-                    onChanged = { viewModel.onAction(LobbyAction.SettingsChanged(it)) },
-                )
-                AvalonOutlinedButton(
-                    text = if (state.isSavingSettings) "Saving…" else "Save settings",
-                    onClick = { viewModel.onAction(LobbyAction.SaveSettings) },
-                    enabled = !state.isSavingSettings,
-                    modifier = Modifier.contentWidth(),
-                )
+                PhaseCard(title = "Optional roles") {
+                    SettingsToggles(settings = settings, onChanged = { onAction(LobbyAction.SettingsChanged(it)) })
+                    AvalonOutlinedButton(
+                        text = if (state.isSavingSettings) "Saving…" else "Save settings",
+                        onClick = { onAction(LobbyAction.SaveSettings) },
+                        enabled = !state.isSavingSettings,
+                        modifier = Modifier.contentWidth(),
+                    )
+                }
             }
 
             if (state.settings == null && state.settingsLoadFailed) {
                 // The snackbar's Retry expires; this one stays until settings load.
                 AvalonOutlinedButton(
                     text = "Retry loading settings",
-                    onClick = { viewModel.onAction(LobbyAction.Retry) },
+                    onClick = { onAction(LobbyAction.Retry) },
                     modifier = Modifier.contentWidth(),
                 )
             }
-
-            AvalonButton(
-                text = "Start game",
-                onClick = { viewModel.onAction(LobbyAction.Start) },
-                enabled = state.canStart,
-                loading = state.isStarting,
-                modifier = Modifier.contentWidth(),
-            )
-            state.startBlockedReason?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall)
-            }
-
-            AvalonTextButton(text = "Leave lobby", onClick = { viewModel.onAction(LobbyAction.Leave) })
         }
     }
 }

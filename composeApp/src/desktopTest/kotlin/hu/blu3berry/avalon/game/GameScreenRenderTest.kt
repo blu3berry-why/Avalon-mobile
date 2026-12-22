@@ -1,16 +1,12 @@
 package hu.blu3berry.avalon.game
 
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.ImageComposeScene
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.use
 import hu.blu3berry.avalon.core.domain.model.Character
 import hu.blu3berry.avalon.core.domain.model.GameInfo
 import hu.blu3berry.avalon.core.domain.model.Role
 import hu.blu3berry.avalon.core.domain.model.Score
 import hu.blu3berry.avalon.core.domain.model.Winner
-import hu.blu3berry.avalon.designsystem.foundation.theme.AvalonTheme
-import org.jetbrains.skia.EncodedImageFormat
+import hu.blu3berry.avalon.ui.renderToPng
+import hu.blu3berry.avalon.ui.screensDir
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -83,24 +79,13 @@ class GameScreenRenderTest {
 
     @Test
     fun renders_every_phase() {
-        val out = File("build/screens").apply { mkdirs() }
+        val out = screensDir
         for (dark in listOf(false, true)) {
             for ((name, state) in states) {
                 val file = File(out, "$name-${if (dark) "dark" else "light"}.png")
-                render(file, dark) { GameContent(state = state, onAction = {}, onExit = {}) }
+                renderToPng(file, dark) { GameContent(state = state, onAction = {}, onExit = {}) }
                 assertTrue(file.length() > 0, "rendered $file")
             }
-        }
-    }
-
-    private fun render(file: File, dark: Boolean, content: @Composable () -> Unit) {
-        // 360 x 800 dp phone at 2x.
-        ImageComposeScene(width = 720, height = 1600, density = Density(2f)) {
-            AvalonTheme(darkTheme = dark) { content() }
-        }.use { scene ->
-            scene.render() // first frame lays out; the second draws settled content
-            val image = scene.render(500_000_000L)
-            file.writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
         }
     }
 }

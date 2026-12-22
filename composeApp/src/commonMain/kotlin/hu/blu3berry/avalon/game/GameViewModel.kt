@@ -14,6 +14,8 @@ import hu.blu3berry.avalon.core.domain.result.Result
 import hu.blu3berry.avalon.core.domain.result.onFailure
 import hu.blu3berry.avalon.core.domain.result.onSuccess
 import hu.blu3berry.avalon.mvi.MviViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What the screen shows right now, derived from the polled [GameInfo]. */
@@ -170,7 +172,7 @@ class GameViewModel(
         }
     }
 
-    private suspend fun onInfo(info: GameInfo) {
+    private fun onInfo(info: GameInfo) {
         val previous = state.value.info
         val newGame = previous != null && previous.isReplacedBy(info)
         updateState {
@@ -202,11 +204,30 @@ class GameViewModel(
                 selectedTeam = if (previous?.currentRound == info.currentRound) base.selectedTeam else emptySet(),
             )
         }
-        // The character is fixed at start; fetch until it lands (early polls can race the
-        // server's role assignment), then never again.
-        if (state.value.character == null) {
-            gameRepository.getCharacter(lobbyCode)
-                .onSuccess { character -> updateState { copy(character = character) } }
+        ensureCharacter()
+    }
+
+    private var characterJob: Job? = null
+
+    /**
+     * The character is fixed at start; fetch it until it lands (early requests can race the
+     * server's role assignment), then never again. Retries run on their own backoff, not only on
+     * game updates: the stream emits only when something changes, so a quiet table would
+     * otherwise leave the player without a role. After [CHARACTER_RETRY_DELAYS_MS] runs out the
+     * next game update starts a new round of attempts.
+     */
+    private fun ensureCharacter() {
+        if (state.value.character != null || characterJob?.isActive == true) return
+        characterJob = viewModelScope.launch {
+            for (wait in listOf(0L) + CHARACTER_RETRY_DELAYS_MS) {
+                delay(wait)
+                if (state.value.character != null) return@launch
+                val fetched = gameRepository.getCharacter(lobbyCode)
+                if (fetched is Result.Success) {
+                    updateState { copy(character = fetched.data) }
+                    return@launch
+                }
+            }
         }
     }
 
@@ -302,3 +323,6 @@ class GameViewModel(
         }
     }
 }
+
+/** Waits between character fetch attempts: about 1.5 minutes in all, then the next update retries. */
+private val CHARACTER_RETRY_DELAYS_MS = listOf(1_000L, 2_000L, 4_000L, 8_000L) + List(8) { 10_000L }

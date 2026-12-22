@@ -119,8 +119,12 @@ class FakeGameRepository : GameRepository {
 
     override suspend fun getGameInfo(lobbyCode: String) = gameInfoResult
 
-    override suspend fun getCharacter(lobbyCode: String): Result<Character, DataError.Network> =
-        characterResult
+    var characterCalls = 0
+
+    override suspend fun getCharacter(lobbyCode: String): Result<Character, DataError.Network> {
+        characterCalls++
+        return characterResult
+    }
 
     override suspend fun voteOnTeam(lobbyCode: String, username: String, approve: Boolean): EmptyResult<DataError.Network> {
         voteOnTeamArgs = username to approve

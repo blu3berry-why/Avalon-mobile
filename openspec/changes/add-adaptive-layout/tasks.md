@@ -6,7 +6,7 @@
 
 > verify: `./gradlew :composeApp:desktopTest`
 
-- [ ] 1.1 `AvalonWidthClass` + `fromWidth`, breakpoint tokens in `AvalonSizes`, `LocalWidthClass`, `MaterialTheme.widthClass`, `ProvideWidthClass` (BoxWithConstraints); `App()` wraps the nav host; `WidthClassTest` covers 359 / 599 / 600 / 839 / 840 dp
+- [x] 1.1 `AvalonWidthClass` + `fromWidth`, breakpoint tokens in `AvalonSizes`, `LocalWidthClass`, `MaterialTheme.widthClass`, `ProvideWidthClass` (BoxWithConstraints); `App()` wraps the nav host; `WidthClassTest` covers 359 / 599 / 600 / 839 / 840 dp
 
 ## 2. Two-pane game screen
 

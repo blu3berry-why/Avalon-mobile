@@ -33,6 +33,7 @@ import hu.blu3berry.avalon.profile.ProfileScreen
 import hu.blu3berry.avalon.startup.StartDestination
 import hu.blu3berry.avalon.startup.resolveStartDestination
 import hu.blu3berry.avalon.designsystem.foundation.theme.AvalonTheme
+import hu.blu3berry.avalon.designsystem.foundation.theme.ProvideWidthClass
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import org.koin.compose.koinInject
@@ -64,7 +65,9 @@ fun App() {
                 .background(MaterialTheme.colorScheme.background)
                 .safeDrawingPadding(),
         ) {
-            AvalonNavHost()
+            ProvideWidthClass(modifier = Modifier.fillMaxSize()) {
+                AvalonNavHost()
+            }
         }
     }
 }

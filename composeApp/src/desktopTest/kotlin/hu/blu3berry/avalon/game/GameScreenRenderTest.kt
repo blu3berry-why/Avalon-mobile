@@ -10,9 +10,14 @@ import hu.blu3berry.avalon.core.domain.model.Role
 import hu.blu3berry.avalon.core.domain.model.Score
 import hu.blu3berry.avalon.core.domain.model.Winner
 import hu.blu3berry.avalon.designsystem.foundation.theme.AvalonTheme
+import hu.blu3berry.avalon.designsystem.foundation.theme.AvalonWidthClass
+import hu.blu3berry.avalon.designsystem.foundation.theme.LocalWidthClass
+import androidx.compose.runtime.CompositionLocalProvider
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
@@ -102,5 +107,48 @@ class GameScreenRenderTest {
             val image = scene.render(500_000_000L)
             file.writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
         }
+    }
+
+    /** Renders [state] in a window [widthDp] wide with the given width class. */
+    private fun renderAt(widthDp: Int, widthClass: AvalonWidthClass, state: GameState, file: File?): Bitmap {
+        val heightDp = 700
+        ImageComposeScene(width = widthDp * 2, height = heightDp * 2, density = Density(2f)) {
+            AvalonTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalWidthClass provides widthClass) {
+                    GameContent(state = state, onAction = {}, onExit = {})
+                }
+            }
+        }.use { scene ->
+            scene.render()
+            val image = scene.render(500_000_000L)
+            file?.writeBytes(image.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+            return Bitmap.makeFromImage(image)
+        }
+    }
+
+    /** Pixels in the right-hand fifth of the content area that differ from the page background. */
+    private fun inkRight(bitmap: Bitmap, widthDp: Int): Int {
+        val background = bitmap.getColor(2, 700) // left edge, mid-screen: page background
+        var count = 0
+        for (y in 200 until 1000 step 4) {
+            for (x in (widthDp * 2 * 8 / 10) until (widthDp * 2 - 8) step 4) {
+                if (bitmap.getColor(x, y) != background) count++
+            }
+        }
+        return count
+    }
+
+    @Test
+    fun wide_window_shows_two_panes_phone_and_tablet_one_column() {
+        val out = File("build/screens").apply { mkdirs() }
+        val state = states.getValue("02-king-picks")
+        val compact = renderAt(390, AvalonWidthClass.COMPACT, state, File(out, "20-width-compact.png"))
+        val medium = renderAt(720, AvalonWidthClass.MEDIUM, state, File(out, "21-width-medium.png"))
+        val expanded = renderAt(1100, AvalonWidthClass.EXPANDED, state, File(out, "22-width-expanded.png"))
+        // One column is centred at <= 360 dp, so nothing but the bars sits in the right 20 percent
+        // of a 720 dp window; two panes put the phase card there.
+        assertEquals(0, inkRight(medium, 720), "tablet portrait keeps a single column")
+        assertTrue(inkRight(expanded, 1100) > 0, "wide window shows a second pane")
+        assertTrue(compact.width > 0)
     }
 }

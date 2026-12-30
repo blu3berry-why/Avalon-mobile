@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -89,7 +90,8 @@ fun QuestTrack(
 
 /**
  * The player's secret role. Hidden by default (others may glance at the phone); [onToggle]
- * reveals it in place, so the rest of the screen does not move.
+ * reveals it in place, so the rest of the screen does not move. [art] is the role's picture; it is
+ * composed only while the role is revealed, so a hidden card leaks nothing.
  */
 @Composable
 fun RoleCard(
@@ -99,9 +101,14 @@ fun RoleCard(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     details: List<String> = emptyList(),
+    art: (@Composable () -> Unit)? = null,
 ) {
     AvalonCard(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (visible && art != null) {
+                art()
+                Spacer(Modifier.width(MaterialTheme.spacing.md))
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     "Your role",

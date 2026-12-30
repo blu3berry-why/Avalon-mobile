@@ -65,7 +65,7 @@ Tokens → atoms → molecules → screens, mirroring Re-Claw's `core/designsyst
 - `molecules` — compositions (`AvalonScreenScaffold` with the error snackbar + Retry, `ScreenContent`, `FullScreenLoading`, `LabeledSwitchRow`, `ConfirmDialog`, …).
 - Screens in `:composeApp` use molecules, atoms and tokens. Plain `Text` and layout primitives (`Column`/`Row`/`Box`) are fine; raw Material controls and `dp`/`sp`/colour/shape literals are not.
 
-`composeApp/src/desktopTest/.../architecture/DesignSystemConventionsTest.kt` fails the build on literals or raw Material control imports outside `core/designsystem/`. Its failure message names the token or atom to use. Visual identity (fonts, role art, launcher icon) is deferred; when it lands it changes `foundation` only.
+`composeApp/src/desktopTest/.../architecture/DesignSystemConventionsTest.kt` fails the build on literals or raw Material control imports outside `core/designsystem/`. Its failure message names the token or atom to use. The display font (Cinzel, on display / headline / title) is a Compose resource of `foundation` (`avalonTypography()` in `Type.kt`); role art lives in `composeApp`'s `composeResources/drawable` and reaches the role card through its `art` slot (`Role.artRes()` is exhaustive). Resource classes have explicit packages (`...foundation.resources`, `hu.blu3berry.avalon.resources`).
 
 ### Generated API clients (kmpgen)
 

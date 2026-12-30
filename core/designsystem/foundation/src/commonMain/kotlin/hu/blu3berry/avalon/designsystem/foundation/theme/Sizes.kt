@@ -25,6 +25,8 @@ data class AvalonSizes(
     val playerAvatar: Dp = 28.dp,
     /** Height of the big game-decision buttons (vote, play a card). */
     val decisionButtonHeight: Dp = 56.dp,
+    /** A role's picture on the role card and the end screen. */
+    val roleArt: Dp = 96.dp,
 )
 
 val LocalAvalonSizes = staticCompositionLocalOf { AvalonSizes() }

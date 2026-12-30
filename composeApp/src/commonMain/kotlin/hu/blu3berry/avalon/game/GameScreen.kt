@@ -1,5 +1,6 @@
 package hu.blu3berry.avalon.game
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,7 +18,9 @@ import hu.blu3berry.avalon.designsystem.atoms.AvalonOutlinedButton
 import hu.blu3berry.avalon.designsystem.atoms.AvalonProgress
 import hu.blu3berry.avalon.designsystem.atoms.DecisionTone
 import hu.blu3berry.avalon.designsystem.atoms.QuestMark
+import hu.blu3berry.avalon.designsystem.foundation.theme.AvalonWidthClass
 import hu.blu3berry.avalon.designsystem.foundation.theme.extended
+import hu.blu3berry.avalon.designsystem.foundation.theme.widthClass
 import hu.blu3berry.avalon.designsystem.molecules.AvalonScreenScaffold
 import hu.blu3berry.avalon.designsystem.molecules.AvalonTopBar
 import hu.blu3berry.avalon.designsystem.molecules.BottomActionBar
@@ -28,6 +31,7 @@ import hu.blu3berry.avalon.designsystem.molecules.PlayerChoiceGrid
 import hu.blu3berry.avalon.designsystem.molecules.QuestTrack
 import hu.blu3berry.avalon.designsystem.molecules.RoleCard
 import hu.blu3berry.avalon.designsystem.molecules.ScreenContent
+import hu.blu3berry.avalon.designsystem.molecules.TwoPaneContent
 import hu.blu3berry.avalon.ui.toUserMessage
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -73,48 +77,16 @@ internal fun GameContent(state: GameState, onAction: (GameAction) -> Unit, onExi
         },
         bottomBar = { ActionBar(state, onAction, onExit) },
     ) { padding ->
-        ScreenContent(contentPadding = padding) {
-            if (info == null) {
-                AvalonProgress()
-                return@ScreenContent
-            }
-            QuestTrack(
-                marks = info.scores.map { it.toQuestMark() },
-                current = info.scores.indexOfFirst { it == Score.UNDECIDED }.takeIf { it >= 0 && !outcome }?.plus(1),
-                rejectedTeams = info.failCounter,
+        when {
+            info == null -> ScreenContent(contentPadding = padding) { AvalonProgress() }
+            MaterialTheme.widthClass == AvalonWidthClass.EXPANDED -> TwoPaneContent(
+                contentPadding = padding,
+                start = { GameStatus(state, info, outcome, onAction) },
+                end = { GamePhaseContent(state, info, onAction) },
             )
-            // The end screen reveals the role itself; no toggle there.
-            if (!outcome) {
-                state.character?.let { character ->
-                    RoleCard(
-                        visible = state.roleVisible,
-                        roleName = character.role.displayName,
-                        roleColor = character.role.sideColor(),
-                        onToggle = { onAction(GameAction.ToggleRoleVisible) },
-                        details = listOfNotNull(
-                            character.role.abilityHint,
-                            character.sees.takeIf { it.isNotEmpty() }?.let { "You see: ${it.joinToString()}" },
-                        ),
-                    )
-                }
-            }
-            when (state.phase) {
-                GamePhase.LOADING -> AvalonProgress()
-                GamePhase.TEAM_SELECTION -> TeamSelection(state, info, onAction)
-                GamePhase.TEAM_VOTE -> PhaseCard(
-                    title = "Vote on the team",
-                    hint = "King ${info.king ?: "?"} proposes these players for the quest.",
-                ) { TeamList(state, info.selectedForAdventure, info) }
-                GamePhase.ADVENTURE_VOTE -> PhaseCard(
-                    title = if (state.isOnAdventure) "You are on the quest" else "The quest is underway",
-                    hint = if (state.isOnAdventure) {
-                        "Play your card in secret. One Fail is enough to fail most quests."
-                    } else {
-                        "Waiting for the team to play their cards."
-                    },
-                ) { TeamList(state, info.selectedForAdventure, info) }
-                GamePhase.ASSASSIN_GUESS -> AssassinGuess(state, onAction)
-                GamePhase.OUTCOME -> Outcome(state, info)
+            else -> ScreenContent(contentPadding = padding) {
+                GameStatus(state, info, outcome, onAction)
+                GamePhaseContent(state, info, onAction)
             }
         }
     }
@@ -129,6 +101,54 @@ internal fun GameContent(state: GameState, onAction: (GameAction) -> Unit, onExi
             onConfirm = { onAction(GameAction.ConfirmLeave) },
             onDismiss = { onAction(GameAction.CancelLeave) },
         )
+    }
+}
+
+/** Quest track and role card: what stays the same while the phases change. */
+@Composable
+private fun ColumnScope.GameStatus(state: GameState, info: GameInfo, outcome: Boolean, onAction: (GameAction) -> Unit) {
+    QuestTrack(
+        marks = info.scores.map { it.toQuestMark() },
+        current = info.scores.indexOfFirst { it == Score.UNDECIDED }.takeIf { it >= 0 && !outcome }?.plus(1),
+        rejectedTeams = info.failCounter,
+    )
+    // The end screen reveals the role itself; no toggle there.
+    if (!outcome) {
+        state.character?.let { character ->
+            RoleCard(
+                visible = state.roleVisible,
+                roleName = character.role.displayName,
+                roleColor = character.role.sideColor(),
+                onToggle = { onAction(GameAction.ToggleRoleVisible) },
+                details = listOfNotNull(
+                    character.role.abilityHint,
+                    character.sees.takeIf { it.isNotEmpty() }?.let { "You see: ${it.joinToString()}" },
+                ),
+            )
+        }
+    }
+}
+
+/** The card for the current phase. */
+@Composable
+private fun ColumnScope.GamePhaseContent(state: GameState, info: GameInfo, onAction: (GameAction) -> Unit) {
+    when (state.phase) {
+        GamePhase.LOADING -> AvalonProgress()
+        GamePhase.TEAM_SELECTION -> TeamSelection(state, info, onAction)
+        GamePhase.TEAM_VOTE -> PhaseCard(
+            title = "Vote on the team",
+            hint = "King ${info.king ?: "?"} proposes these players for the quest.",
+        ) { TeamList(state, info.selectedForAdventure, info) }
+        GamePhase.ADVENTURE_VOTE -> PhaseCard(
+            title = if (state.isOnAdventure) "You are on the quest" else "The quest is underway",
+            hint = if (state.isOnAdventure) {
+                "Play your card in secret. One Fail is enough to fail most quests."
+            } else {
+                "Waiting for the team to play their cards."
+            },
+        ) { TeamList(state, info.selectedForAdventure, info) }
+        GamePhase.ASSASSIN_GUESS -> AssassinGuess(state, onAction)
+        GamePhase.OUTCOME -> Outcome(state, info)
     }
 }
 

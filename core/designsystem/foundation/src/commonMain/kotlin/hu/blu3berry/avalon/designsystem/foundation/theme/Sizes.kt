@@ -25,6 +25,12 @@ data class AvalonSizes(
     val playerAvatar: Dp = 28.dp,
     /** Height of the big game-decision buttons (vote, play a card). */
     val decisionButtonHeight: Dp = 56.dp,
+    /** Width from which the layout is [AvalonWidthClass.MEDIUM] (tablet portrait). */
+    val mediumBreakpoint: Dp = 600.dp,
+    /** Width from which the layout is [AvalonWidthClass.EXPANDED] (tablet landscape, desktop, browser). */
+    val expandedBreakpoint: Dp = 840.dp,
+    /** Max width of a two-pane layout, so a very wide window keeps its panes together. */
+    val wideContentMaxWidth: Dp = 1040.dp,
 )
 
 val LocalAvalonSizes = staticCompositionLocalOf { AvalonSizes() }

@@ -45,3 +45,7 @@ include(":core:data")
 include(":core:designsystem:foundation")
 include(":core:designsystem:atoms")
 include(":core:designsystem:molecules")
+
+// SPIKE (spike/web-target): wasmJs build of the kmpgen companion runtime, which publishes no
+// wasm variant. Substituted for the Maven artifact on wasmJs configurations only (root build).
+include(":spike:kmpgen-companion-wasm")

@@ -13,3 +13,15 @@ plugins {
     alias(libs.plugins.room) apply false
     alias(libs.plugins.kmpgen) apply false
 }
+// SPIKE (spike/web-target): kmpgen's companion runtime has no wasmJs variant, so wasmJs
+// classpaths resolve a vendored copy instead. Other targets keep the published artifact.
+subprojects {
+    if (path.startsWith(":spike:")) return@subprojects
+    configurations.matching { it.name.startsWith("wasmJs") }.configureEach {
+        resolutionStrategy.dependencySubstitution {
+            substitute(module("com.kroegerama.openapi-kmp-gen:companion"))
+                .using(project(":spike:kmpgen-companion-wasm"))
+                .because("SPIKE: companion publishes no wasmJs variant")
+        }
+    }
+}

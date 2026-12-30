@@ -10,7 +10,13 @@ kotlin {
         commonMain {
             dependencies {
                 implementation(libs.kotlin.stdlib)
+                implementation(compose.runtime)
+                implementation(compose.components.resources)
             }
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "hu.blu3berry.avalon.designsystem.foundation.resources"
 }

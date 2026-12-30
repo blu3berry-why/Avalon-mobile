@@ -281,6 +281,7 @@ as possible in one session, but never at the cost of quality. Rules:
   the omitted-field behaviour at the repository boundary (a `null` password; the blank -> null
   step lives in `ProfileViewModel`). `:core:domain:desktopTest` is NO-SOURCE — the domain module
   has no tests. **Owed:** CI green on this branch's PR.
+- 2026-12-30 (worker/adaptive-layout): adaptive layout (OpenSpec `add-adaptive-layout`) — width class, two-pane game screen on wide windows and capped form width are in; see the change's `tasks.md`. Docs only in this session: Maven Central answered 429, so no Gradle task could run; task 3.1 (form width render test) is still open.
 
 ## How to schedule
 

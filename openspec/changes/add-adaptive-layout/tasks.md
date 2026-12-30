@@ -19,5 +19,5 @@
 
 > verify: `./gradlew :composeApp:desktopTest` then `scripts`-equivalent CI gate (`:androidApp:assembleDebug`)
 
-- [ ] 3.1 Render test: Login, Home, Lobby, Profile at 1024 dp stay centred and no wider than the content max width
-- [ ] 3.2 `CLAUDE.md` design-system section mentions the width class; `docs/work-plan.md` annotated
+- [ ] 3.1 Render test (`FormLayoutTest`): the `ScreenContent` + `contentWidth()` composition shared by Login, Home, Lobby and Profile stays centred and no wider than the content max width at 840 / 1024 / 1920 dp (the screens need Koin view models, so the shared composition is rendered instead)
+- [x] 3.2 `CLAUDE.md` design-system section mentions the width class; `docs/work-plan.md` annotated

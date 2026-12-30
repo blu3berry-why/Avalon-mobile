@@ -63,6 +63,7 @@ Tokens → atoms → molecules → screens, mirroring Re-Claw's `core/designsyst
 - `foundation` — colour (`Color.kt`, `ExtendedColors` good/evil), type, spacing (`MaterialTheme.spacing`), shapes, sizes (`MaterialTheme.sizes`) and `AvalonTheme`. The only place style values are written down.
 - `atoms` — single controls (`AvalonButton`, `AvalonTextField`, `AvalonSwitch`, `AvalonProgress`, …, plus `Modifier.contentWidth()`).
 - `molecules` — compositions (`AvalonScreenScaffold` with the error snackbar + Retry, `ScreenContent`, `FullScreenLoading`, `LabeledSwitchRow`, `ConfirmDialog`, …).
+- Width class — `MaterialTheme.widthClass` (`COMPACT` < 600 dp ≤ `MEDIUM` < 840 dp ≤ `EXPANDED`, breakpoints in `AvalonSizes`) is provided once at the app root by `ProvideWidthClass`. Screens that change layout by width read it; wide layouts use the `TwoPaneContent` molecule, forms stay capped with `Modifier.contentWidth()`.
 - Screens in `:composeApp` use molecules, atoms and tokens. Plain `Text` and layout primitives (`Column`/`Row`/`Box`) are fine; raw Material controls and `dp`/`sp`/colour/shape literals are not.
 
 `composeApp/src/desktopTest/.../architecture/DesignSystemConventionsTest.kt` fails the build on literals or raw Material control imports outside `core/designsystem/`. Its failure message names the token or atom to use. Visual identity (fonts, role art, launcher icon) is deferred; when it lands it changes `foundation` only.

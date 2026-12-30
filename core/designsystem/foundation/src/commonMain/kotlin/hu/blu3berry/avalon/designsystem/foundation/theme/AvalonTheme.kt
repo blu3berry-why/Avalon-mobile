@@ -17,7 +17,7 @@ fun AvalonTheme(
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
-            typography = AvalonTypography,
+            typography = avalonTypography(),
             shapes = AvalonShapes,
             content = content,
         )

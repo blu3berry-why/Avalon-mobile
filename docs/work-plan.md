@@ -162,6 +162,8 @@ as possible in one session, but never at the cost of quality. Rules:
     `app/` is legacy and read-only — copy the asset files out, don't wire the module in.
   - Use the art in `GameScreen`'s role reveal, which today prints the enum name with underscores
     replaced.
+  - *Delivered by OpenSpec change `add-visual-identity` (board item 82): Cinzel on the display /
+    headline / title styles, role art on the role card and end screen.*
 
   VERIFY COMMANDS:
   ```bash

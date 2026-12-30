@@ -90,6 +90,7 @@ internal fun GameContent(state: GameState, onAction: (GameAction) -> Unit, onExi
                         visible = state.roleVisible,
                         roleName = character.role.displayName,
                         roleColor = character.role.sideColor(),
+                        art = { RoleArt(character.role) },
                         onToggle = { onAction(GameAction.ToggleRoleVisible) },
                         details = listOfNotNull(
                             character.role.abilityHint,
@@ -212,6 +213,7 @@ private fun Outcome(state: GameState, info: GameInfo) {
     ) {
         state.character?.let { character ->
             Text("You were", style = MaterialTheme.typography.labelMedium)
+            RoleArt(character.role)
             Text(
                 character.role.displayName,
                 style = MaterialTheme.typography.headlineSmall,

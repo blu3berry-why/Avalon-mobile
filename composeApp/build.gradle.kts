@@ -31,6 +31,7 @@ kotlin {
                 implementation(compose.foundation)
                 implementation(compose.material3)
                 implementation(compose.ui)
+                implementation(compose.components.resources)
 
                 implementation(libs.jetbrains.compose.navigation)
                 implementation(libs.jetbrains.compose.viewmodel)
@@ -76,4 +77,8 @@ tasks.withType<Test>().configureEach {
     systemProperty("avalon.repoRoot", repoRoot.absolutePath)
     inputs.dir(layout.projectDirectory.dir("src")).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(repoRoot.resolve("androidApp/src")).withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+compose.resources {
+    packageOfResClass = "hu.blu3berry.avalon.resources"
 }
